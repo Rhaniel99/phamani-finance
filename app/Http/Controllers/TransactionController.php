@@ -8,6 +8,7 @@ use App\Interfaces\Services\IAccountService;
 use App\Interfaces\Services\ICategoryService;
 use App\Interfaces\Services\IPaymentService;
 use App\Interfaces\Services\ITransactionService;
+use App\Interfaces\Services\ITransferService;
 use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -22,6 +23,7 @@ class TransactionController extends Controller
         protected ITransactionService $service,
         protected IAccountService $accountService,
         protected ICategoryService $categoryService,
+        protected ITransferService $transfers,
     ) {}
 
     public function index(Request $request): Response
@@ -64,6 +66,10 @@ class TransactionController extends Controller
             'summary' => fn () => $all ? null : $this->service->summaryForUser($userId, $filters),
             'accounts' => fn () => $this->accountService->listForUser($userId),
             'categories' => fn () => $this->categoryService->listForUser($userId),
+            // Transferências do mês: só sem filtros de receita/despesa (não são nenhuma das duas).
+            'transfers' => fn () => $all || array_filter(array_intersect_key($filters, array_flip(['category_id', 'tag_id', 'type', 'search', 'kind', 'status']))) !== []
+                ? []
+                : $this->transfers->forMonth($userId, $filters['month'], $filters['account_id'] ?? null),
         ]);
     }
 

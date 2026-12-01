@@ -13,7 +13,7 @@ import { defaultSelection, sumSelected } from '@/lib/acerto';
 import { formatCurrency, formatDate, today } from '@/lib/format';
 import { pay } from '@/routes/payables';
 import { cancel as cancelSettlement } from '@/routes/settlements';
-import { isCreditCard } from '@/types/phamani';
+import { canMoveMoney } from '@/types/phamani';
 import type { Account, Payable } from '@/types/phamani';
 
 interface PayModalProps {
@@ -31,7 +31,7 @@ const inputClass =
  */
 export function PayModal({ payable, accounts, onClose }: PayModalProps) {
     const moneyAccounts = useMemo(
-        () => accounts.filter((a) => !isCreditCard(a)),
+        () => accounts.filter(canMoveMoney),
         [accounts],
     );
 

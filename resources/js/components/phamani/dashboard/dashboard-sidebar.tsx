@@ -27,6 +27,7 @@ export function DashboardSidebar({
 }: DashboardSidebarProps) {
     const [accountsModalOpen, setAccountsModalOpen] = useState(false);
     const [editingAccount, setEditingAccount] = useState<Account | null>(null);
+    const [creatingReserve, setCreatingReserve] = useState(false);
     const todayStr = today();
 
     return (
@@ -111,6 +112,8 @@ export function DashboardSidebar({
             <AccountsList
                 accounts={accounts}
                 onViewAll={() => setAccountsModalOpen(true)}
+                onEdit={setEditingAccount}
+                onCreateReserve={() => setCreatingReserve(true)}
             />
 
             <AccountsListModal
@@ -128,6 +131,13 @@ export function DashboardSidebar({
                 onClose={() => setEditingAccount(null)}
                 accounts={accounts}
                 account={editingAccount}
+            />
+
+            <CreateAccountDrawer
+                isOpen={creatingReserve}
+                onClose={() => setCreatingReserve(false)}
+                accounts={accounts}
+                defaultType="reserve"
             />
         </>
     );

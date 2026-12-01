@@ -21,8 +21,10 @@ use App\Interfaces\Services\IRecurringTransactionService;
 use App\Interfaces\Services\IReimbursementService;
 use App\Interfaces\Services\ITagService;
 use App\Interfaces\Services\IShareService;
+use App\Interfaces\Services\IReserveService;
 use App\Interfaces\Services\IStatementImportService;
 use App\Interfaces\Services\IStatementOcr;
+use App\Interfaces\Services\ITransferService;
 use App\Interfaces\Services\ISplitService;
 use App\Interfaces\Services\ITransactionService;
 use App\Repositories\AccountRepository;
@@ -45,7 +47,9 @@ use App\Services\ReimbursementService;
 use App\Services\TagService;
 use App\Services\ShareService;
 use App\Services\Import\TesseractOcr;
+use App\Services\ReserveService;
 use App\Services\StatementImportService;
+use App\Services\TransferService;
 use App\Services\SplitService;
 use App\Services\TransactionService;
 use Illuminate\Support\ServiceProvider;
@@ -74,6 +78,8 @@ class RepositoryServiceProvider extends ServiceProvider
         ITagService::class => TagService::class,
         IShareService::class => ShareService::class,
         IStatementImportService::class => StatementImportService::class,
+        IReserveService::class => ReserveService::class,
+        ITransferService::class => TransferService::class,
         ISplitService::class => SplitService::class,
         ITransactionService::class => TransactionService::class,
 

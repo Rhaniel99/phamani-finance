@@ -6,3 +6,4 @@ export * from './pagination';
 export * from './tag';
 export * from './transaction';
 export * from './import';
+export * from './transfer';

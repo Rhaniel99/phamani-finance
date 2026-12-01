@@ -1,12 +1,21 @@
-import { Banknote, CreditCard, PiggyBank, Trash2, Wallet } from 'lucide-react';
+import {
+    Banknote,
+    CreditCard,
+    Trash2,
+    Utensils,
+    Vault,
+    Wallet,
+} from 'lucide-react';
 import { useState } from 'react';
 import type { ElementType } from 'react';
 import { Form } from '@/components/form';
 import { DrawerShell } from '@/components/phamani/drawer/drawer-shell';
+import { ReserveFields } from '@/components/phamani/drawer/reserve-fields';
 import { DeleteAccountModal } from '@/components/phamani/modal/delete-account-modal';
 import { Label } from '@/components/ui/label';
 import { useAccountsForm } from '@/hooks/use-accounts-form';
 import { cn } from '@/lib/utils';
+import { canMoveMoney } from '@/types/phamani';
 import type { Account, CreateAccount } from '@/types/phamani';
 
 interface CreateAccountDrawerProps {
@@ -16,6 +25,8 @@ interface CreateAccountDrawerProps {
     accounts?: Account[];
     /** Quando informado, edita esta conta/cartão. */
     account?: Account | null;
+    /** Tipo já escolhido ao criar (ex.: "Novo cofre"). */
+    defaultType?: CreateAccount['type'];
 }
 
 const TYPES: Array<{
@@ -25,8 +36,9 @@ const TYPES: Array<{
 }> = [
     { value: 'cash', label: 'Dinheiro', icon: Banknote },
     { value: 'checking', label: 'Conta', icon: Wallet },
-    { value: 'savings', label: 'Poupança', icon: PiggyBank },
+    { value: 'reserve', label: 'Cofre', icon: Vault },
     { value: 'credit', label: 'Cartão de crédito', icon: CreditCard },
+    { value: 'benefit', label: 'Vale (VR/VA)', icon: Utensils },
 ];
 
 const inputClass =
@@ -41,6 +53,7 @@ export function CreateAccountDrawer({
     onClose,
     accounts = [],
     account,
+    defaultType,
 }: CreateAccountDrawerProps) {
     return (
         <DrawerShell
@@ -56,10 +69,11 @@ export function CreateAccountDrawer({
         >
             {/* key: formulário novo a cada abertura/conta editada */}
             <AccountForm
-                key={account?.id ?? 'new'}
+                key={account?.id ?? `new-${defaultType ?? ''}`}
                 onClose={onClose}
                 accounts={accounts}
                 account={account}
+                defaultType={defaultType}
             />
         </DrawerShell>
     );
@@ -69,15 +83,21 @@ function AccountForm({
     onClose,
     accounts,
     account,
+    defaultType,
 }: {
     onClose: () => void;
     accounts: Account[];
     account?: Account | null;
+    defaultType?: CreateAccount['type'];
 }) {
-    const { form, submit, isEditing } = useAccountsForm(onClose, account);
+    const { form, submit, isEditing } = useAccountsForm(
+        onClose,
+        account,
+        defaultType,
+    );
     const { data, setData, errors } = form;
     const isCard = data.type === 'credit';
-    const paymentAccounts = accounts.filter((a) => a.type !== 'credit');
+    const paymentAccounts = accounts.filter(canMoveMoney);
     const [deleting, setDeleting] = useState(false);
 
     return (
@@ -130,7 +150,27 @@ function AccountForm({
                                 </button>
                             ))}
                         </div>
+                        {data.type === 'benefit' && (
+                            <p className="text-xs text-[#8B7355]">
+                                Ticket, Alelo, VR, VA… Lance o crédito do mês
+                                como receita (pode ser recorrente) e as compras
+                                como despesa. O saldo aparece à parte do saldo
+                                disponível e não serve para pagar fatura, acerto
+                                nem transferência.
+                            </p>
+                        )}
                     </div>
+                )}
+
+                {data.type === 'reserve' && (
+                    <ReserveFields
+                        data={data}
+                        setData={setData}
+                        errors={errors}
+                        moneyAccounts={paymentAccounts.filter(
+                            (a) => a.id !== account?.id,
+                        )}
+                    />
                 )}
 
                 {isCard && (

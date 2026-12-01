@@ -1,5 +1,6 @@
 import { Head, router } from '@inertiajs/react';
 import {
+    ArrowLeftRight,
     Check,
     ChevronDown,
     ChevronLeft,
@@ -15,6 +16,7 @@ import { CategoryIcon } from '@/components/phamani/category-icon';
 import { DashboardHeader } from '@/components/phamani/dashboard/dashboard-header';
 import { ShowTransactionDrawer } from '@/components/phamani/drawer/show-transaction-drawer';
 import { NewTransactionModal } from '@/components/phamani/modal/new-transaction-modal';
+import { TransferModal } from '@/components/phamani/modal/transfer-modal';
 import { PaymentStatusBadge } from '@/components/phamani/payment-status-badge';
 import { TagChips } from '@/components/phamani/tag-input';
 import { Button } from '@/components/phamani/ui/button';
@@ -41,6 +43,7 @@ import {
 } from '@/lib/split';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
+import { destroy as destroyTransfer } from '@/routes/transfers';
 import {
     index as transactionsIndex,
     pay as payTransaction,
@@ -52,6 +55,7 @@ import type {
     Transaction,
     TransactionFilters,
     TransactionKind,
+    Transfer,
     TransactionsSummary,
 } from '@/types/phamani';
 
@@ -61,6 +65,8 @@ interface TransactionsPageProps {
     filters: TransactionFilters;
     accounts: Account[];
     categories: Category[];
+    /** Transferências do mês (vazio com filtros de receita/despesa ou "todo o período"). */
+    transfers?: Transfer[];
 }
 
 const STATUSES: Array<{
@@ -119,6 +125,7 @@ function dayLabel(date: string): string {
 
 type ListEntry =
     | { kind: 'row'; transaction: Transaction }
+    | { kind: 'transfer'; transfer: Transfer }
     | {
           kind: 'invoice';
           key: string;
@@ -131,7 +138,11 @@ type ListEntry =
  * Agrupa por dia. "Por pagamento": compra no cartão vai para o dia em que a fatura vence
  * e as compras de uma mesma fatura viram um bloco só (que abre para mostrar as compras).
  */
-function groupByDay(items: Transaction[], byPayment: boolean) {
+function groupByDay(
+    items: Transaction[],
+    byPayment: boolean,
+    transfers: Transfer[] = [],
+) {
     const dateOf = (t: Transaction) =>
         byPayment ? paymentDate(t) : t.date.slice(0, 10);
 
@@ -181,6 +192,18 @@ function groupByDay(items: Transaction[], byPayment: boolean) {
         }
     }
 
+    // Transferências: entram no dia, sem mudar o saldo do dia (o dinheiro só mudou de conta).
+    for (const transfer of transfers) {
+        const date = transfer.date.slice(0, 10);
+        let group = groups.find((g) => g.date === date);
+        if (!group) {
+            group = { date, entries: [], net: 0 };
+            groups.push(group);
+        }
+        group.entries.unshift({ kind: 'transfer', transfer });
+    }
+    groups.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+
     return groups;
 }
 
@@ -190,7 +213,9 @@ export default function TransactionsIndex({
     filters,
     accounts,
     categories,
+    transfers = [],
 }: TransactionsPageProps) {
+    const [isTransferOpen, setIsTransferOpen] = useState(false);
     const [selected, setSelected] = useState<Transaction | null>(null);
     const [isNewTransactionOpen, setIsNewTransactionOpen] = useState(false);
     const [editing, setEditing] = useState<Transaction | null>(null);
@@ -282,7 +307,7 @@ export default function TransactionsIndex({
         filters.status
     );
     const byPayment = !isAll && filters.view !== 'purchase';
-    const groups = groupByDay(list.items, byPayment);
+    const groups = groupByDay(list.items, byPayment, isAll ? [] : transfers);
 
     return (
         <>
@@ -294,16 +319,29 @@ export default function TransactionsIndex({
                     subtitle={isAll ? 'Todo o período' : 'Mês a mês'}
                     onBack={() => router.visit(dashboard.url())}
                     actions={
-                        <Button
-                            variant="primary"
-                            onClick={() => setIsNewTransactionOpen(true)}
-                            className="h-12"
-                        >
-                            <Plus className="h-5 w-5 md:mr-2" />
-                            <span className="hidden md:inline">
-                                Nova Transação
-                            </span>
-                        </Button>
+                        <div className="flex gap-2">
+                            <Button
+                                variant="secondary"
+                                onClick={() => setIsTransferOpen(true)}
+                                className="h-12"
+                                title="Transferir entre contas"
+                            >
+                                <ArrowLeftRight className="h-5 w-5 md:mr-2" />
+                                <span className="hidden md:inline">
+                                    Transferir
+                                </span>
+                            </Button>
+                            <Button
+                                variant="primary"
+                                onClick={() => setIsNewTransactionOpen(true)}
+                                className="h-12"
+                            >
+                                <Plus className="h-5 w-5 md:mr-2" />
+                                <span className="hidden md:inline">
+                                    Nova Transação
+                                </span>
+                            </Button>
+                        </div>
                     }
                 />
 
@@ -645,7 +683,12 @@ export default function TransactionsIndex({
                                 </div>
                                 <ul className="divide-y divide-[#E8DCC4] overflow-hidden rounded-3xl border border-[#E8DCC4] bg-white shadow-sm">
                                     {group.entries.map((entry) =>
-                                        entry.kind === 'row' ? (
+                                        entry.kind === 'transfer' ? (
+                                            <TransferRow
+                                                key={entry.transfer.id}
+                                                transfer={entry.transfer}
+                                            />
+                                        ) : entry.kind === 'row' ? (
                                             <TransactionRow
                                                 key={entry.transaction.id}
                                                 transaction={entry.transaction}
@@ -709,6 +752,12 @@ export default function TransactionsIndex({
                     transaction={editing}
                 />
 
+                <TransferModal
+                    isOpen={isTransferOpen}
+                    onClose={() => setIsTransferOpen(false)}
+                    accounts={accounts}
+                />
+
                 <NewTransactionModal
                     isOpen={isNewTransactionOpen}
                     onClose={() => setIsNewTransactionOpen(false)}
@@ -717,6 +766,65 @@ export default function TransactionsIndex({
                 />
             </div>
         </>
+    );
+}
+
+/**
+ * Transferência: origem → destino, valor neutro. "Desfazer" pede um segundo clique.
+ */
+function TransferRow({ transfer }: { transfer: Transfer }) {
+    const [confirming, setConfirming] = useState(false);
+
+    return (
+        <li className="flex items-center gap-3 px-4 py-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#E8DCC4] text-[#6B4E3D]">
+                <ArrowLeftRight className="h-5 w-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+                <p className="truncate font-bold text-[#3D2817]">
+                    {transfer.description ?? 'Transferência'}
+                </p>
+                <p className="truncate text-xs text-[#8B7355]">
+                    {transfer.from_account?.name ?? '—'} →{' '}
+                    {transfer.to_account?.name ?? '—'}
+                </p>
+            </div>
+            <span className="font-bold text-[#6B4E3D]">
+                {formatCurrency(Number(transfer.amount))}
+            </span>
+            {confirming ? (
+                <span className="flex gap-1">
+                    <button
+                        type="button"
+                        onClick={() =>
+                            router.delete(destroyTransfer.url(transfer.id), {
+                                preserveScroll: true,
+                            })
+                        }
+                        className="rounded-lg bg-[#A65D57] px-2 py-1 text-xs font-bold text-white"
+                    >
+                        Desfazer
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setConfirming(false)}
+                        className="rounded-lg px-2 py-1 text-xs text-[#8B7355] hover:bg-[#F5EFE6]"
+                    >
+                        Não
+                    </button>
+                </span>
+            ) : (
+                <button
+                    type="button"
+                    onClick={() => setConfirming(true)}
+                    className="rounded-lg p-1 text-[#8B7355] hover:bg-[#F5EFE6]"
+                    aria-label="Desfazer transferência"
+                    title="Desfazer"
+                >
+                    <X className="h-4 w-4" />
+                </button>
+            )}
+        </li>
     );
 }
 

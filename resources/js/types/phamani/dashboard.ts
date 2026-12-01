@@ -11,11 +11,16 @@ export interface KPIValue {
 export interface Kpis {
     /** Só dinheiro em contas (cartões ficam de fora). */
     total_balance: number;
+    /** Saldo dos vales (VR/VA): fica à parte do saldo disponível. */
+    benefit_balance: number;
+    /** Guardado nos cofres: também fora do saldo disponível. */
+    reserve_balance: number;
     /** Faturas a pagar até a fatura atual de cada cartão. */
     open_invoices: number;
     /** Despesas vencidas e não pagas. */
     overdue: { count: number; amount: number };
-    income: KPIValue;
+    /** benefit: quanto da receita é crédito de vale. */
+    income: KPIValue & { benefit: number };
     expense: KPIValue;
     installments: KPIValue;
 }

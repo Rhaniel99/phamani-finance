@@ -16,7 +16,7 @@ import {
     confirm as confirmSettlement,
     reject as rejectSettlement,
 } from '@/routes/settlements';
-import { isCreditCard } from '@/types/phamani';
+import { canMoveMoney } from '@/types/phamani';
 import type { Account, PendingSettlement, Receivable } from '@/types/phamani';
 
 interface ReceiveModalProps {
@@ -38,7 +38,7 @@ export function ReceiveModal({
     onClose,
 }: ReceiveModalProps) {
     const moneyAccounts = useMemo(
-        () => accounts.filter((a) => !isCreditCard(a)),
+        () => accounts.filter(canMoveMoney),
         [accounts],
     );
 

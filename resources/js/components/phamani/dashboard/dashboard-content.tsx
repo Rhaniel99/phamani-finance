@@ -51,19 +51,31 @@ export function DashboardContent({
         <>
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
                 <KPICard
-                    title="Saldo em contas"
+                    title="Saldo disponível"
                     value={formatCurrency(kpis.total_balance)}
                     icon={Wallet}
                     variant="primary"
                     footnote={
-                        kpis.open_invoices > 0
-                            ? `Faturas em aberto: ${formatCurrency(kpis.open_invoices)}`
-                            : undefined
+                        [
+                            kpis.reserve_balance !== 0 &&
+                                `Guardado: ${formatCurrency(kpis.reserve_balance)}`,
+                            kpis.benefit_balance !== 0 &&
+                                `Vale: ${formatCurrency(kpis.benefit_balance)}`,
+                            kpis.open_invoices > 0 &&
+                                `Faturas em aberto: ${formatCurrency(kpis.open_invoices)}`,
+                        ]
+                            .filter(Boolean)
+                            .join(' · ') || undefined
                     }
                 />
                 <KPICard
                     title="Receitas do mês"
                     value={formatCurrency(kpis.income.value)}
+                    footnote={
+                        kpis.income.benefit > 0
+                            ? `Inclui ${formatCurrency(kpis.income.benefit)} de vale`
+                            : undefined
+                    }
                     trend={formatTrend(kpis.income.trend)}
                     trendUp={kpis.income.trend?.direction === 'up'}
                     icon={TrendingUp}

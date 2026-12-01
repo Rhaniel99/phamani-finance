@@ -2,6 +2,7 @@
 
 namespace App\DTOs\CreditCard;
 
+use App\Models\Account;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Spatie\LaravelData\Data;
@@ -23,7 +24,7 @@ class PayInvoiceData extends Data
         return [
             'account_id' => [
                 'required', 'uuid',
-                Rule::exists('accounts', 'id')->where('user_id', Auth::id())->whereNot('type', 'credit'),
+                Rule::exists('accounts', 'id')->where('user_id', Auth::id())->whereIn('type', Account::MONEY_TYPES),
             ],
             'date' => ['required', 'date', 'before_or_equal:today'],
         ];

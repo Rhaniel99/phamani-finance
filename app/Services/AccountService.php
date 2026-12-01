@@ -8,6 +8,7 @@ use App\Interfaces\Repositories\IAccountRepository;
 use App\Interfaces\Services\IAccountService;
 use App\Interfaces\Services\ICreditCardService;
 use App\Interfaces\Services\IInstallmentService;
+use App\Interfaces\Services\IReserveService;
 use App\Interfaces\Services\ITransactionService;
 use App\Models\Account;
 use App\Models\Installment;
@@ -24,6 +25,7 @@ class AccountService implements IAccountService
         protected ICreditCardService $cards,
         protected ITransactionService $transactions,
         protected IInstallmentService $installments,
+        protected IReserveService $reserves,
     ) {}
 
     public function listForUser(string $userId): Collection
@@ -34,11 +36,17 @@ class AccountService implements IAccountService
             ->where('user_id', $userId)
             ->orderByRaw("case when type = 'credit' then 1 else 0 end")
             ->orderByDesc('balance')
-            ->get(['id', 'user_id', 'name', 'type', 'balance', 'credit_limit', 'closing_day', 'due_day', 'payment_account_id']);
+            ->get([
+                'id', 'user_id', 'name', 'type', 'balance', 'credit_limit', 'closing_day', 'due_day', 'payment_account_id',
+                'goal_amount', 'goal_date', 'auto_amount', 'auto_day', 'auto_business_day', 'auto_from_account_id', 'auto_last_month',
+            ]);
 
         return $accounts->each(function (Account $account) {
             if ($account->isCreditCard()) {
                 $account->setAttribute('card', $this->cards->summary($account));
+            }
+            if ($account->isReserve()) {
+                $account->setAttribute('reserve', $this->reserves->summary($account));
             }
         });
     }
@@ -47,8 +55,8 @@ class AccountService implements IAccountService
     {
         $isCard = $dto->type === 'credit';
 
-        /** @var Account */
-        return $this->repository->create([
+        /** @var Account $account */
+        $account = $this->repository->create([
             'user_id' => $userId,
             'name' => $dto->name,
             'type' => $dto->type,
@@ -57,14 +65,28 @@ class AccountService implements IAccountService
             'closing_day' => $isCard ? $dto->closing_day : null,
             'due_day' => $isCard ? $dto->due_day : null,
             'payment_account_id' => $isCard ? $dto->payment_account_id : null,
+            ...$this->reserveFields($dto->type === 'reserve', $dto),
         ]);
+
+        if ($account->isReserve() && $account->auto_amount !== null) {
+            $this->reserves->syncAutoStart($account);
+        }
+
+        return $account;
     }
 
     public function update(Account $account, UpdateAccountData $dto): Account
     {
         return DB::transaction(function () use ($account, $dto) {
             if (! $account->isCreditCard()) {
-                $account->update(['name' => $dto->name]);
+                $account->update([
+                    'name' => $dto->name,
+                    ...$this->reserveFields($account->isReserve(), $dto),
+                ]);
+
+                if ($account->isReserve() && $account->wasChanged(['auto_amount', 'auto_day', 'auto_business_day', 'auto_from_account_id'])) {
+                    $this->reserves->syncAutoStart($account);
+                }
 
                 return $account;
             }
@@ -117,7 +139,7 @@ class AccountService implements IAccountService
     {
         if ($this->isLastRegularAccount($account)) {
             throw ValidationException::withMessages([
-                'account' => 'Esta é sua única conta (fora os cartões). Crie outra antes de excluir.',
+                'account' => 'Esta é sua única conta (fora cartões e vales). Crie outra antes de excluir.',
             ]);
         }
 
@@ -162,18 +184,37 @@ class AccountService implements IAccountService
     }
 
     /**
+     * Meta e "guardar todo mês" do cofre (vazios para os outros tipos).
+     *
+     * @return array<string, mixed>
+     */
+    private function reserveFields(bool $isReserve, StoreAccountData|UpdateAccountData $dto): array
+    {
+        $auto = $isReserve && $dto->auto_amount !== null && $dto->auto_amount > 0;
+
+        return [
+            'goal_amount' => $isReserve ? $dto->goal_amount : null,
+            'goal_date' => $isReserve ? $dto->goal_date : null,
+            'auto_amount' => $auto ? $dto->auto_amount : null,
+            'auto_day' => $auto ? $dto->auto_day : null,
+            'auto_business_day' => $auto && $dto->auto_business_day,
+            'auto_from_account_id' => $auto ? $dto->auto_from_account_id : null,
+        ];
+    }
+
+    /**
      * Última conta que não é cartão: sem ela não há de onde sair/entrar dinheiro.
      */
     private function isLastRegularAccount(Account $account): bool
     {
-        if ($account->isCreditCard()) {
+        if (! $account->canMoveMoney()) {
             return false;
         }
 
         return ! $this->repository->query()
             ->where('user_id', $account->user_id)
             ->whereKeyNot($account->id)
-            ->where('type', '!=', 'credit')
+            ->whereIn('type', Account::MONEY_TYPES)
             ->exists();
     }
 }

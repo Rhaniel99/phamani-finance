@@ -27,11 +27,17 @@ final class Acerto
     /** Prazo do acerto de um mês: o 5º dia útil. */
     public static function deadline(string $month): CarbonImmutable
     {
+        return self::nthBusinessDay($month, self::BUSINESS_DAY);
+    }
+
+    /** N-ésimo dia útil do mês (YYYY-MM). */
+    public static function nthBusinessDay(string $month, int $n): CarbonImmutable
+    {
         $day = CarbonImmutable::createFromFormat('!Y-m', $month)->startOfMonth();
         $count = 0;
 
         while (true) {
-            if (self::isBusinessDay($day) && ++$count === self::BUSINESS_DAY) {
+            if (self::isBusinessDay($day) && ++$count === max(1, $n)) {
                 return $day;
             }
             $day = $day->addDay();
