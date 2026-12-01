@@ -37,6 +37,7 @@ class Transaction extends BaseModel
     protected $fillable = [
         'user_id',
         'account_id',
+        'destination_account_id',
         'category_id',
         'recurring_id',
         'installment_id',
@@ -135,6 +136,25 @@ class Transaction extends BaseModel
     public function installment(): BelongsTo
     {
         return $this->belongsTo(Installment::class);
+    }
+
+    /**
+     * Cofre de destino válido: só despesa, paga por você e fora do cartão
+     * (no cartão o dinheiro só sai ao pagar a fatura).
+     */
+    public static function destinationFor(string $type, ?string $accountId, ?string $destinationId): ?string
+    {
+        if ($type !== 'expense' || $accountId === null || $destinationId === null || $destinationId === $accountId) {
+            return null;
+        }
+
+        return Account::query()->whereKey($accountId)->value('type') === 'credit' ? null : $destinationId;
+    }
+
+    /** Cofre que recebe o valor quando a despesa é paga (repor reserva). @return BelongsTo<Account, $this> */
+    public function destinationAccount(): BelongsTo
+    {
+        return $this->belongsTo(Account::class, 'destination_account_id');
     }
 
     /**

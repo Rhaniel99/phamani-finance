@@ -181,7 +181,10 @@ export function ShowTransactionDrawer({
                                         }
                                         label="Conta"
                                         value={
-                                            transaction.account?.name ??
+                                            (transaction.account?.name &&
+                                                transaction.destination_account &&
+                                                `${transaction.account.name} → ${transaction.destination_account.name}`) ||
+                                            transaction.account?.name ||
                                             (transaction.paid_by
                                                 ? `Pago por ${transaction.paid_by.name}`
                                                 : '—')

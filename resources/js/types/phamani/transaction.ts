@@ -61,6 +61,9 @@ export interface Transaction {
 
     /** null quando outra pessoa pagou */
     account_id: string | null;
+    /** Despesa que, paga, entra neste cofre (ex.: repor a reserva). */
+    destination_account_id?: string | null;
+    destination_account?: Pick<Account, 'id' | 'name'> | null;
     account?: Pick<Account, 'id' | 'name' | 'type'>;
     /** Fatura da compra no cartão (vencimento = quando o dinheiro sai). */
     invoice?: {
@@ -111,6 +114,8 @@ export interface TransactionFormData {
     frequency: RecurringFrequency;
     /** Tags livres (nomes). */
     tags: string[];
+    /** Despesa que vai para um cofre ('' = não vai). */
+    destination_account_id: string;
 }
 
 export type TransactionKind = 'split' | 'installment' | 'recurring' | 'shared';

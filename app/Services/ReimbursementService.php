@@ -110,7 +110,8 @@ class ReimbursementService implements IReimbursementService
             abort(404);
         }
 
-        $account = $this->moneyAccount($user, $accountId, 'account_id');
+        // Receber pode cair direto num cofre (ex.: ela devolve a parte da reposição da reserva).
+        $account = $this->moneyAccount($user, $accountId, 'account_id', allowReserve: true);
 
         $splits = $this->openQuery()
             ->where('transactions.user_id', $user->id)
@@ -184,7 +185,7 @@ class ReimbursementService implements IReimbursementService
         $this->ensureCreditor($creditor, $settlement);
         $this->ensurePending($settlement);
 
-        $account = $this->moneyAccount($creditor, $toAccountId, 'to_account_id');
+        $account = $this->moneyAccount($creditor, $toAccountId, 'to_account_id', allowReserve: true);
 
         DB::transaction(function () use ($settlement, $account) {
             foreach ($settlement->splits()->get() as $split) {
@@ -388,12 +389,15 @@ class ReimbursementService implements IReimbursementService
         }
     }
 
-    private function moneyAccount(User $user, string $accountId, string $field): Account
+    private function moneyAccount(User $user, string $accountId, string $field, bool $allowReserve = false): Account
     {
         $account = Account::query()->where('user_id', $user->id)->whereKey($accountId)->first();
+        $ok = $account !== null && ($account->canMoveMoney() || ($allowReserve && $account->isReserve()));
 
-        if ($account === null || ! $account->canMoveMoney()) {
-            throw ValidationException::withMessages([$field => 'Escolha uma conta (cartão de crédito e vale não servem).']);
+        if (! $ok) {
+            throw ValidationException::withMessages([$field => $allowReserve
+                ? 'Escolha uma conta ou cofre (cartão de crédito e vale não servem).'
+                : 'Escolha uma conta (cartão, vale e cofre não servem; para usar o cofre, resgate antes).']);
         }
 
         return $account;

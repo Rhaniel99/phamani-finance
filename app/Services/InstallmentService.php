@@ -76,6 +76,11 @@ class InstallmentService implements IInstallmentService
                 $parcel = $this->transactions->create([
                     'user_id' => $userId,
                     'account_id' => $parts['paid_by_contact_id'] === null ? $dto->account_id : null,
+                    'destination_account_id' => Transaction::destinationFor(
+                        $dto->type,
+                        $parts['paid_by_contact_id'] === null ? $dto->account_id : null,
+                        $dto->destination_account_id,
+                    ),
                     'category_id' => $dto->category_id,
                     'installment_id' => $installment->id,
                     'installment_number' => $number,
@@ -112,6 +117,7 @@ class InstallmentService implements IInstallmentService
                 $parts = $this->splits->compute($amount, $split);
                 $next->update([
                     'account_id' => $parts['paid_by_contact_id'] === null ? $parcel->account_id : null,
+                    'destination_account_id' => $parts['paid_by_contact_id'] === null ? $parcel->destination_account_id : null,
                     'amount' => $parts['amount'],
                     'total_amount' => $parts['total_amount'],
                     'paid_by_contact_id' => $parts['paid_by_contact_id'],

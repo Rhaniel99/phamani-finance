@@ -58,6 +58,9 @@ class StoreTransactionData extends Data
 
         /** Tags livres (ex.: "iFood"). Criadas na hora se não existirem. @var list<string> */
         public array $tags = [],
+
+        /** Despesa que, paga, entra num cofre (ex.: repor a reserva). */
+        public ?string $destination_account_id = null,
     ) {}
 
     /**
@@ -77,6 +80,12 @@ class StoreTransactionData extends Data
                 Rule::requiredIf(fn () => ! filled(request()->input('split.paid_by_contact_id'))),
                 'nullable', 'uuid',
                 Rule::exists('accounts', 'id')->where('user_id', Auth::id()),
+            ],
+            // Despesa que vai para um cofre seu (não do cartão, não recorrente).
+            'destination_account_id' => [
+                'nullable', 'uuid',
+                Rule::exists('accounts', 'id')->where('user_id', Auth::id())->where('type', 'reserve'),
+                'different:account_id',
             ],
             'tags' => ['array', 'max:10'],
             'tags.*' => ['string', 'max:40'],
