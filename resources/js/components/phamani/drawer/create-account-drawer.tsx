@@ -162,6 +162,39 @@ function AccountForm({
                     </div>
                 )}
 
+                {!isCard && (
+                    <div className="space-y-3">
+                        <Label
+                            htmlFor="account-balance"
+                            className="font-serif text-[#6B4E3D]"
+                        >
+                            {isEditing ? 'Saldo atual' : 'Saldo inicial'}
+                        </Label>
+                        <input
+                            id="account-balance"
+                            inputMode="decimal"
+                            placeholder="0,00"
+                            value={data.balance}
+                            onChange={(e) =>
+                                setData(
+                                    'balance',
+                                    e.target.value.replace(/[^\d,.-]/g, ''),
+                                )
+                            }
+                            className={inputClass}
+                        />
+                        <p className="text-xs text-[#8B7355]">
+                            {isEditing
+                                ? 'Para acertar com o banco. Ajusta o saldo direto: não vira receita nem despesa.'
+                                : 'O dinheiro que já está na conta hoje. Não conta como receita.'}
+                            {isEditing &&
+                                data.type === 'reserve' &&
+                                ' Se for rendimento, use "Atualizar saldo" no cofre.'}
+                        </p>
+                        <FieldError message={errors.balance} />
+                    </div>
+                )}
+
                 {data.type === 'reserve' && (
                     <ReserveFields
                         data={data}

@@ -90,6 +90,8 @@ export interface CreateAccount {
     closing_day: number | '';
     due_day: number | '';
     payment_account_id: string;
+    /** Criar: saldo inicial. Editar: saldo atual (correção). Não é receita. */
+    balance: string;
     // Cofre
     goal_amount: string;
     goal_date: string;

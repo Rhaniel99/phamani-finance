@@ -60,7 +60,8 @@ class AccountService implements IAccountService
             'user_id' => $userId,
             'name' => $dto->name,
             'type' => $dto->type,
-            'balance' => 0,
+            // Saldo inicial: o que já estava na conta. Cartão começa zerado (usa fatura).
+            'balance' => $isCard ? 0 : round((float) ($dto->balance ?? 0), 2),
             'credit_limit' => $isCard ? $dto->credit_limit : null,
             'closing_day' => $isCard ? $dto->closing_day : null,
             'due_day' => $isCard ? $dto->due_day : null,
@@ -81,6 +82,8 @@ class AccountService implements IAccountService
             if (! $account->isCreditCard()) {
                 $account->update([
                     'name' => $dto->name,
+                    // Correção de saldo: ajusta direto, sem lançar receita ou despesa.
+                    ...($dto->balance !== null ? ['balance' => round($dto->balance, 2)] : []),
                     ...$this->reserveFields($account->isReserve(), $dto),
                 ]);
 
