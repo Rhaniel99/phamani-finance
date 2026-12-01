@@ -14,6 +14,7 @@ import { myShare } from '@/lib/split';
 import { getInstallmentValue } from '@/lib/transaction-math';
 import { cn } from '@/lib/utils';
 import type { Account, Category, TransactionFormData } from '@/types/phamani';
+import { isCreditCard, isReserve } from '@/types/phamani';
 
 interface TransactionFormProps {
     form: InertiaFormProps<TransactionFormData>;
@@ -65,6 +66,17 @@ export function TransactionForm({
 
     // Outra pessoa pagou: a conta não se aplica.
     const paidByOther = !!data.split?.paid_by_contact_id;
+
+    // Despesa com destino no cofre (repor reserva): só sai de conta de dinheiro.
+    const reserves = accounts.filter(isReserve);
+    const canGoToReserve =
+        data.type === 'expense' &&
+        !paidByOther &&
+        !data.is_recurring &&
+        reserves.length > 0 &&
+        !!selectedAccount &&
+        !isCreditCard(selectedAccount) &&
+        !isReserve(selectedAccount);
 
     // "Estou digitando: valor cheio | minha parte" (só em partes iguais com contatos).
     // O formulário sempre envia o valor cheio; em "minha parte" ele é calculado = parte × pessoas.
@@ -291,6 +303,43 @@ export function TransactionForm({
                         </div>
                     )}
                 </div>
+
+                {canGoToReserve && (
+                    <div>
+                        <label
+                            htmlFor="destination_account_id"
+                            className={labelClass}
+                        >
+                            Vai para um cofre?
+                        </label>
+                        <select
+                            id="destination_account_id"
+                            value={data.destination_account_id}
+                            onChange={(e) =>
+                                setData(
+                                    'destination_account_id',
+                                    e.target.value,
+                                )
+                            }
+                            className={inputClass}
+                        >
+                            <option value="">Não, é gasto</option>
+                            {reserves.map((r) => (
+                                <option key={r.id} value={r.id}>
+                                    Sim: {r.name}
+                                </option>
+                            ))}
+                        </select>
+                        {data.destination_account_id && (
+                            <p className="mt-1 text-xs text-[#8B7355]">
+                                Conta como despesa do mês, mas quando for paga o
+                                valor cheio entra no cofre. Ex.: repor a
+                                reserva.
+                            </p>
+                        )}
+                        <FieldError message={errors.destination_account_id} />
+                    </div>
+                )}
 
                 <div>
                     <label htmlFor="date" className={labelClass}>

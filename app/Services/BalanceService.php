@@ -34,6 +34,12 @@ class BalanceService implements IBalanceService
         DB::transaction(function () use ($transaction) {
             // Numa divisão paga por você, sai o total da conta (não só a sua parte).
             $this->accounts->applyTransaction($transaction->account_id, $transaction->cashAmount(), $transaction->type);
+
+            // Despesa com destino no cofre: o valor cheio entra nele (ex.: repor a reserva).
+            if ($transaction->destination_account_id !== null && $transaction->type === 'expense') {
+                $this->accounts->applyTransaction($transaction->destination_account_id, $transaction->cashAmount(), 'income');
+            }
+
             $transaction->forceFill(['balance_applied' => true])->save();
         });
     }
@@ -46,6 +52,11 @@ class BalanceService implements IBalanceService
 
         DB::transaction(function () use ($transaction) {
             $this->accounts->revertTransaction($transaction->account_id, $transaction->cashAmount(), $transaction->type);
+
+            if ($transaction->destination_account_id !== null && $transaction->type === 'expense') {
+                $this->accounts->revertTransaction($transaction->destination_account_id, $transaction->cashAmount(), 'income');
+            }
+
             $transaction->forceFill(['balance_applied' => false])->save();
         });
     }

@@ -33,6 +33,7 @@ function initialData(
         is_recurring: false,
         frequency: 'monthly',
         tags: transaction?.tags?.map((t) => t.name) ?? [],
+        destination_account_id: transaction?.destination_account_id ?? '',
     };
 }
 
@@ -50,6 +51,14 @@ export function useTransactionForm(
     );
 
     function submit() {
+        form.transform((data) => ({
+            ...data,
+            destination_account_id:
+                data.type === 'expense' && !data.is_recurring
+                    ? data.destination_account_id || null
+                    : null,
+        }));
+
         // O redirect "back" do Laravel recarrega a página atual com KPIs, gráficos e listas atualizados.
         form.submit(transaction ? update(transaction.id) : store(), {
             preserveScroll: true,

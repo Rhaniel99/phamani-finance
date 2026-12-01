@@ -911,7 +911,9 @@ function TransactionRow({
     const isIncome = t.type === 'income';
     const status = paymentStatus(t);
     const where = t.account?.name
-        ? t.account.name
+        ? t.destination_account
+            ? `${t.account.name} → ${t.destination_account.name}`
+            : t.account.name
         : t.paid_by
           ? `Pago por ${t.paid_by.name}`
           : t.mirrored_from?.user

@@ -150,6 +150,7 @@ class TransactionRepository extends CoreRepository implements ITransactionReposi
     {
         return [
             'account:id,name,type',
+            'destinationAccount:id,name',
             // Fatura (vencimento): a lista "por pagamento" agrupa as compras do cartão por fatura.
             'invoice:id,account_id,due_date,paid_at',
             'category:id,name,color,icon',

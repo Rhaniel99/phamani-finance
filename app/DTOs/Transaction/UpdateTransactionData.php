@@ -42,6 +42,9 @@ class UpdateTransactionData extends Data
 
         /** Tags livres. Null = não mexe nas tags. @var list<string>|null */
         public ?array $tags = null,
+
+        /** Despesa que, paga, entra num cofre (ex.: repor a reserva). */
+        public ?string $destination_account_id = null,
     ) {}
 
     /**
@@ -61,6 +64,12 @@ class UpdateTransactionData extends Data
                 Rule::requiredIf(fn () => ! filled(request()->input('split.paid_by_contact_id'))),
                 'nullable', 'uuid',
                 Rule::exists('accounts', 'id')->where('user_id', Auth::id()),
+            ],
+            // Despesa que vai para um cofre seu (não do cartão, não recorrente).
+            'destination_account_id' => [
+                'nullable', 'uuid',
+                Rule::exists('accounts', 'id')->where('user_id', Auth::id())->where('type', 'reserve'),
+                'different:account_id',
             ],
             'tags' => ['nullable', 'array', 'max:10'],
             'tags.*' => ['string', 'max:40'],

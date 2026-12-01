@@ -69,11 +69,14 @@ class TransactionService implements ITransactionService
         return DB::transaction(function () use ($userId, $dto) {
             $parts = $this->splits->compute($dto->amount, $dto->split);
 
+            $accountId = $parts['paid_by_contact_id'] === null ? $dto->account_id : null;
+
             /** @var Transaction $transaction */
             $transaction = $this->repository->create([
                 'user_id' => $userId,
                 // Se outra pessoa pagou, nenhuma conta sua é afetada.
-                'account_id' => $parts['paid_by_contact_id'] === null ? $dto->account_id : null,
+                'account_id' => $accountId,
+                'destination_account_id' => Transaction::destinationFor($dto->type, $accountId, $dto->destination_account_id),
                 'category_id' => $dto->category_id,
                 'name' => $dto->description,
                 'description' => $dto->description,
@@ -113,6 +116,7 @@ class TransactionService implements ITransactionService
 
             $this->repository->update($transaction->id, [
                 'account_id' => $accountId,
+                'destination_account_id' => Transaction::destinationFor($dto->type, $accountId, $dto->destination_account_id),
                 'category_id' => $dto->category_id,
                 'name' => $name,
                 'description' => $dto->description,
