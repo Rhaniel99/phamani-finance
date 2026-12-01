@@ -14,6 +14,10 @@ function initialData(
         closing_day: account?.closing_day ?? '',
         due_day: account?.due_day ?? '',
         payment_account_id: account?.payment_account_id ?? '',
+        balance:
+            account && account.type !== 'credit'
+                ? String(Number(account.balance)).replace('.', ',')
+                : '',
         goal_amount:
             account?.goal_amount != null
                 ? String(Number(account.goal_amount))
@@ -29,6 +33,16 @@ function initialData(
         auto_from_account_id: account?.auto_from_account_id ?? '',
     };
 }
+
+/** Saldo: aceita zero e negativo; vazio → null. */
+const signedMoney = (value: string): number | null => {
+    const v = value.trim();
+    if (v === '' || v === '-') return null;
+    const n = Number(
+        v.includes(',') ? v.replace(/\./g, '').replace(',', '.') : v,
+    );
+    return Number.isFinite(n) ? n : null;
+};
 
 /** "1.500,50" ou "1500.50" → 1500.5; vazio ou zero → null. */
 const money = (value: string): number | null => {
@@ -49,7 +63,8 @@ export function useAccountsForm(
     account?: Account | null,
     defaultType?: CreateAccount['type'],
 ) {
-    const form = useForm<CreateAccount>(initialData(account, defaultType));
+    const initial = initialData(account, defaultType);
+    const form = useForm<CreateAccount>(initial);
 
     function submit() {
         form.transform(({ auto_enabled, ...data }) => {
@@ -59,6 +74,13 @@ export function useAccountsForm(
             return {
                 ...data,
                 payment_account_id: data.payment_account_id || null,
+                // Vazio: cria com 0. Na edição, só manda se você mudou o campo
+                // (não sobrescreve um saldo que mudou enquanto o formulário estava aberto).
+                balance:
+                    data.type === 'credit' ||
+                    (account && data.balance === initial.balance)
+                        ? null
+                        : signedMoney(data.balance),
                 goal_amount: isReserve ? money(data.goal_amount) : null,
                 goal_date: isReserve && data.goal_date ? data.goal_date : null,
                 auto_amount: auto ? money(data.auto_amount) : null,

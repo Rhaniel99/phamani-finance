@@ -18,6 +18,9 @@ class StoreAccountData extends Data
         #[In(['cash', 'checking', 'savings', 'credit', 'benefit', 'reserve'])]
         public string $type,
 
+        /** Dinheiro que já estava na conta ao cadastrar. Não é receita. (Cartão ignora.) */
+        public ?float $balance = null,
+
         // Só para cartão de crédito
         public ?float $credit_limit = null,
         public ?int $closing_day = null,
@@ -40,6 +43,7 @@ class StoreAccountData extends Data
     {
         return [
             ...ReserveRules::rules(),
+            'balance' => ['nullable', 'numeric', 'between:-99999999,99999999'],
             'credit_limit' => ['nullable', 'required_if:type,credit', 'numeric', 'min:0'],
             'closing_day' => ['nullable', 'required_if:type,credit', 'integer', 'between:1,31'],
             'due_day' => ['nullable', 'required_if:type,credit', 'integer', 'between:1,31'],

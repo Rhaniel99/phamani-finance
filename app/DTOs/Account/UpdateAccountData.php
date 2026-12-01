@@ -18,6 +18,9 @@ class UpdateAccountData extends Data
         #[Max(100)]
         public string $name,
 
+        /** Corrigir o saldo (acertar com o banco). Não é receita nem despesa. (Cartão ignora.) */
+        public ?float $balance = null,
+
         public ?float $credit_limit = null,
         public ?int $closing_day = null,
         public ?int $due_day = null,
@@ -42,6 +45,7 @@ class UpdateAccountData extends Data
 
         return [
             ...ReserveRules::rules(),
+            'balance' => ['nullable', 'numeric', 'between:-99999999,99999999'],
             'credit_limit' => [$required, 'numeric', 'min:0'],
             'closing_day' => [$required, 'integer', 'between:1,31'],
             'due_day' => [$required, 'integer', 'between:1,31'],
