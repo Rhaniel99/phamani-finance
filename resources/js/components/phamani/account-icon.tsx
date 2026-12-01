@@ -5,6 +5,8 @@ import {
     Landmark,
     PiggyBank,
     Receipt,
+    Utensils,
+    Vault,
 } from 'lucide-react';
 import type { ElementType } from 'react';
 import { cn } from '@/lib/utils';
@@ -15,6 +17,8 @@ const ICONS: Record<AccountType, ElementType> = {
     checking: Landmark,
     savings: PiggyBank,
     credit: CreditCard,
+    benefit: Utensils,
+    reserve: Vault,
     debt: Receipt,
     other: CircleDollarSign,
 };

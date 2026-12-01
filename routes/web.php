@@ -12,7 +12,9 @@ use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\RecurringTransactionController;
 use App\Http\Controllers\ReimbursementController;
 use App\Http\Controllers\SettlementController;
+use App\Http\Controllers\ReserveController;
 use App\Http\Controllers\StatementImportController;
+use App\Http\Controllers\TransferController;
 use App\Http\Controllers\ShareController;
 use App\Http\Controllers\TagController;
 use App\Http\Controllers\TransactionController;
@@ -64,6 +66,14 @@ Route::middleware('auth')->group(function () {
     Route::put('accounts/{account}', [AccountController::class, 'update'])->name('accounts.update');
     Route::get('accounts/{account}/impact', [AccountController::class, 'impact'])->name('accounts.impact');
     Route::delete('accounts/{account}', [AccountController::class, 'destroy'])->name('accounts.destroy');
+
+    // Cofre: rendimento e sugestão de reserva de emergência
+    Route::post('accounts/{account}/reserve-balance', [ReserveController::class, 'updateBalance'])->name('reserves.balance');
+    Route::get('reserves/emergency-suggestion', [ReserveController::class, 'emergency'])->name('reserves.emergency');
+
+    // Transferência entre contas
+    Route::post('transfers', [TransferController::class, 'store'])->name('transfers.store');
+    Route::delete('transfers/{transfer}', [TransferController::class, 'destroy'])->name('transfers.destroy');
 
     Route::get('cards/{account}', [CreditCardController::class, 'show'])->name('cards.show');
 

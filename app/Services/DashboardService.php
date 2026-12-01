@@ -31,11 +31,17 @@ class DashboardService implements IDashboardService
 
         return [
             // Só dinheiro em contas; cartão é dívida e aparece em "faturas em aberto".
+            // Vale (VR/VA) fica à parte: só serve para comida.
             'total_balance' => $this->totalBalance($userId),
+            'benefit_balance' => $this->benefitBalance($userId),
+            // Guardado nos cofres: também fora do disponível.
+            'reserve_balance' => (float) Account::query()->where('user_id', $userId)->where('type', 'reserve')->sum('balance'),
             'open_invoices' => $this->cards->openInvoicesTotal($userId),
             'overdue' => $this->overdue($userId),
             'income' => [
                 'value' => $currentIncome,
+                // Quanto da receita é crédito do vale.
+                'benefit' => $this->monthlyTotal($userId, 'income', $now, benefitOnly: true),
                 'trend' => $this->trend($currentIncome, $previousIncome),
             ],
             'expense' => [
@@ -168,7 +174,15 @@ class DashboardService implements IDashboardService
     {
         return (float) Account::query()
             ->where('user_id', $userId)
-            ->where('type', '!=', 'credit')
+            ->whereIn('type', Account::MONEY_TYPES)
+            ->sum('balance');
+    }
+
+    protected function benefitBalance(string $userId): float
+    {
+        return (float) Account::query()
+            ->where('user_id', $userId)
+            ->where('type', 'benefit')
             ->sum('balance');
     }
 
@@ -176,11 +190,15 @@ class DashboardService implements IDashboardService
      * Total do mês pela data em que o dinheiro sai (compra no cartão conta no mês da fatura),
      * igual à lista de transações.
      */
-    protected function monthlyTotal(string $userId, string $type, CarbonImmutable $month): float
+    protected function monthlyTotal(string $userId, string $type, CarbonImmutable $month, bool $benefitOnly = false): float
     {
         return (float) Transaction::query()
             ->where('user_id', $userId)
             ->where('type', $type)
+            ->when($benefitOnly, fn ($q) => $q->whereIn(
+                'account_id',
+                Account::query()->select('id')->where('user_id', $userId)->where('type', 'benefit'),
+            ))
             ->paidBetween($month->startOfMonth()->toDateString(), $month->endOfMonth()->toDateString())
             ->sum('amount');
     }

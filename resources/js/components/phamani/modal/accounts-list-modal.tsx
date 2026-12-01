@@ -8,7 +8,13 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { formatCurrency } from '@/lib/format';
-import { ACCOUNT_TYPE_LABELS, isCreditCard } from '@/types/phamani';
+import {
+    ACCOUNT_TYPE_LABELS,
+    canMoveMoney,
+    isBenefit,
+    isCreditCard,
+    isReserve,
+} from '@/types/phamani';
 import type { Account } from '@/types/phamani';
 
 interface AccountsListModalProps {
@@ -24,10 +30,18 @@ export function AccountsListModal({
     accounts,
     onEdit,
 }: AccountsListModalProps) {
-    // Cartão é dívida (fatura), não entra no saldo.
+    // Cartão é dívida (fatura), não entra no saldo; vale aparece à parte.
     const totalBalance = accounts
-        .filter((acc) => !isCreditCard(acc))
+        .filter(canMoveMoney)
         .reduce((sum, acc) => sum + Number(acc.balance), 0);
+    const benefitBalance = accounts
+        .filter(isBenefit)
+        .reduce((sum, acc) => sum + Number(acc.balance), 0);
+    const hasBenefit = accounts.some(isBenefit);
+    const reserveBalance = accounts
+        .filter(isReserve)
+        .reduce((sum, acc) => sum + Number(acc.balance), 0);
+    const hasReserve = accounts.some(isReserve);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -46,6 +60,24 @@ export function AccountsListModal({
                         <span className="font-semibold text-[#3D2817]">
                             {formatCurrency(totalBalance)}
                         </span>
+                        {hasReserve && (
+                            <>
+                                {' '}
+                                · Guardado{' '}
+                                <span className="font-semibold text-[#3D2817]">
+                                    {formatCurrency(reserveBalance)}
+                                </span>
+                            </>
+                        )}
+                        {hasBenefit && (
+                            <>
+                                {' '}
+                                · Vale{' '}
+                                <span className="font-semibold text-[#3D2817]">
+                                    {formatCurrency(benefitBalance)}
+                                </span>
+                            </>
+                        )}
                     </DialogDescription>
                 </DialogHeader>
 

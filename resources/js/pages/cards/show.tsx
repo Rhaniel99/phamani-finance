@@ -25,7 +25,7 @@ import { show as cardShow } from '@/routes/cards';
 import { show as importShow } from '@/routes/imports';
 import { reconcile } from '@/routes/transactions';
 import { pay as payInvoice, undo as undoPayment } from '@/routes/invoices';
-import { INVOICE_STATUS_LABELS } from '@/types/phamani';
+import { INVOICE_STATUS_LABELS, canMoveMoney } from '@/types/phamani';
 import type {
     Account,
     Category,
@@ -351,7 +351,7 @@ function InvoicePanel({
     card: Account;
     accounts: Account[];
 }) {
-    const paymentAccounts = accounts.filter((a) => a.type !== 'credit');
+    const paymentAccounts = accounts.filter(canMoveMoney);
     const [accountId, setAccountId] = useState(
         card.payment_account_id ?? paymentAccounts[0]?.id ?? '',
     );

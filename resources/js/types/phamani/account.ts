@@ -3,6 +3,8 @@ export type AccountType =
     | 'checking'
     | 'savings'
     | 'credit'
+    | 'benefit'
+    | 'reserve'
     | 'debt'
     | 'other';
 
@@ -39,6 +41,36 @@ export interface Account {
     due_day?: number | null;
     payment_account_id?: string | null;
     card?: CardSummary;
+
+    // Cofre
+    goal_amount?: string | number | null;
+    goal_date?: string | null;
+    auto_amount?: string | number | null;
+    auto_day?: number | null;
+    auto_business_day?: boolean;
+    auto_from_account_id?: string | null;
+    reserve?: ReserveSummary;
+}
+
+/** Progresso do cofre (calculado no servidor). */
+export interface ReserveSummary {
+    saved: number;
+    goal: number | null;
+    goal_date: string | null;
+    percent: number | null;
+    remaining: number | null;
+    months_left: number | null;
+    /** Quanto guardar por mês para chegar na meta até a data. */
+    monthly_needed: number | null;
+    reached: boolean;
+    auto: {
+        amount: number;
+        day: number;
+        business_day: boolean;
+        from_account_id: string | null;
+        next_date: string | null;
+        on_track: boolean | null;
+    } | null;
 }
 
 export interface Invoice extends CardInvoiceSummary {
@@ -50,11 +82,22 @@ export interface Invoice extends CardInvoiceSummary {
 
 export interface CreateAccount {
     name: string;
-    type: Extract<AccountType, 'cash' | 'checking' | 'savings' | 'credit'>;
+    type: Extract<
+        AccountType,
+        'cash' | 'checking' | 'savings' | 'credit' | 'benefit' | 'reserve'
+    >;
     credit_limit: number | '';
     closing_day: number | '';
     due_day: number | '';
     payment_account_id: string;
+    // Cofre
+    goal_amount: string;
+    goal_date: string;
+    auto_enabled: boolean;
+    auto_amount: string;
+    auto_day: number | '';
+    auto_business_day: boolean;
+    auto_from_account_id: string;
 }
 
 export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
@@ -62,6 +105,8 @@ export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
     checking: 'Conta Corrente',
     savings: 'Poupança',
     credit: 'Cartão de crédito',
+    benefit: 'Vale (VR/VA)',
+    reserve: 'Cofre',
     debt: 'Dívida',
     other: 'Outra',
 };
@@ -74,3 +119,21 @@ export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = {
 
 export const isCreditCard = (account: Pick<Account, 'type'>): boolean =>
     account.type === 'credit';
+
+/** Vale (VR/VA): só paga despesas; fica fora do saldo disponível, de transferências, faturas e acerto. */
+export const isBenefit = (account: Pick<Account, 'type'>): boolean =>
+    account.type === 'benefit';
+
+/** Dinheiro livre: paga fatura e acerto e entra em transferências (não é cartão, vale nem cofre). */
+export const canMoveMoney = (account: Pick<Account, 'type'>): boolean =>
+    account.type === 'cash' ||
+    account.type === 'checking' ||
+    account.type === 'savings';
+
+/** Cofre: dinheiro guardado, fora do saldo disponível; entra e sai por transferência. */
+export const isReserve = (account: Pick<Account, 'type'>): boolean =>
+    account.type === 'reserve';
+
+/** Pode entrar em transferência (dinheiro livre ou cofre). */
+export const canTransfer = (account: Pick<Account, 'type'>): boolean =>
+    canMoveMoney(account) || isReserve(account);

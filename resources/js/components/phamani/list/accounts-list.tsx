@@ -1,13 +1,28 @@
 import { Link } from '@inertiajs/react';
-import { CreditCard, Wallet } from 'lucide-react';
+import { CreditCard, Plus, Vault, Wallet } from 'lucide-react';
 import { motion } from 'motion/react';
+import { useState } from 'react';
+import {
+    ReserveModal,
+    ReserveProgress,
+} from '@/components/phamani/modal/reserve-modal';
+import { TransferModal } from '@/components/phamani/modal/transfer-modal';
 import { formatCurrency, formatDate } from '@/lib/format';
 import { show as cardShow } from '@/routes/cards';
-import { ACCOUNT_TYPE_LABELS, isCreditCard } from '@/types/phamani';
+import {
+    ACCOUNT_TYPE_LABELS,
+    canMoveMoney,
+    isCreditCard,
+    isReserve,
+} from '@/types/phamani';
 import type { Account } from '@/types/phamani';
 
 interface AccountsListProps {
     accounts: Account[];
+    /** Abre a edição de uma conta (ex.: meta do cofre). */
+    onEdit?: (account: Account) => void;
+    /** Abre a criação de conta já como cofre. */
+    onCreateReserve?: () => void;
     onViewAll?: () => void;
     limit?: number;
 }
@@ -15,13 +30,25 @@ interface AccountsListProps {
 export function AccountsList({
     accounts,
     onViewAll,
+    onEdit,
+    onCreateReserve,
     limit = 2,
 }: AccountsListProps) {
     const visible = accounts
-        .filter((a) => !isCreditCard(a))
+        .filter((a) => !isCreditCard(a) && !isReserve(a))
         .sort((a, b) => Number(b.balance) - Number(a.balance))
         .slice(0, limit);
     const cards = accounts.filter(isCreditCard);
+    const reserves = accounts.filter(isReserve);
+
+    const [openReserveId, setOpenReserveId] = useState<string | null>(null);
+    const openReserve = reserves.find((r) => r.id === openReserveId) ?? null;
+    const [transfer, setTransfer] = useState<{
+        from?: string;
+        to?: string;
+        title: string;
+    } | null>(null);
+    const firstMoney = accounts.find(canMoveMoney)?.id;
 
     return (
         <div className="space-y-6">
@@ -72,6 +99,105 @@ export function AccountsList({
                     ))}
                 </div>
             </div>
+
+            <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                    <h3 className="font-bold text-[#3D2817]">Cofres</h3>
+                    {onCreateReserve && (
+                        <button
+                            type="button"
+                            onClick={onCreateReserve}
+                            className="flex items-center gap-1 text-sm text-[#6B4F3A] hover:underline"
+                        >
+                            <Plus className="h-4 w-4" /> Novo
+                        </button>
+                    )}
+                </div>
+
+                {reserves.length === 0 ? (
+                    <p className="rounded-2xl border border-dashed border-[#D4C5A9] p-4 text-sm text-[#8B7355]">
+                        Guarde dinheiro separado: reserva de emergência, viagem,
+                        um objetivo.
+                    </p>
+                ) : (
+                    <div className="space-y-3">
+                        {reserves.map((reserve) => (
+                            <motion.button
+                                key={reserve.id}
+                                type="button"
+                                whileHover={{ scale: 1.01 }}
+                                onClick={() => setOpenReserveId(reserve.id)}
+                                className="block w-full rounded-2xl border border-[#E8DCC4] bg-white p-4 text-left shadow-sm"
+                            >
+                                <div className="flex items-center justify-between gap-3">
+                                    <div className="flex min-w-0 items-center gap-3">
+                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8DCC4] text-[#6B4E3D]">
+                                            <Vault className="h-5 w-5" />
+                                        </div>
+                                        <div className="min-w-0">
+                                            <p className="truncate text-sm font-bold text-[#3D2817]">
+                                                {reserve.name}
+                                            </p>
+                                            <p className="text-xs text-[#8B7355]">
+                                                {reserve.reserve?.goal != null
+                                                    ? `${reserve.reserve.percent}% de ${formatCurrency(reserve.reserve.goal)}`
+                                                    : 'Sem meta'}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <p className="shrink-0 text-sm font-bold text-[#3D2817]">
+                                        {formatCurrency(
+                                            Number(reserve.balance),
+                                        )}
+                                    </p>
+                                </div>
+                                {reserve.reserve?.goal != null && (
+                                    <ReserveProgress
+                                        percent={reserve.reserve.percent ?? 0}
+                                        reached={reserve.reserve.reached}
+                                        className="mt-3"
+                                    />
+                                )}
+                            </motion.button>
+                        ))}
+                    </div>
+                )}
+            </div>
+
+            <ReserveModal
+                reserve={openReserve}
+                accounts={accounts}
+                onClose={() => setOpenReserveId(null)}
+                onSave={(r) => {
+                    setOpenReserveId(null);
+                    setTransfer({
+                        from: r.reserve?.auto?.from_account_id ?? firstMoney,
+                        to: r.id,
+                        title: `Guardar em ${r.name}`,
+                    });
+                }}
+                onWithdraw={(r) => {
+                    setOpenReserveId(null);
+                    setTransfer({
+                        from: r.id,
+                        to: firstMoney,
+                        title: `Resgatar de ${r.name}`,
+                    });
+                }}
+                onEdit={(r) => {
+                    setOpenReserveId(null);
+                    onEdit?.(r);
+                }}
+            />
+
+            <TransferModal
+                isOpen={transfer !== null}
+                onClose={() => setTransfer(null)}
+                accounts={accounts}
+                defaultFrom={transfer?.from}
+                defaultTo={transfer?.to}
+                title={transfer?.title}
+            />
 
             {cards.length > 0 && (
                 <div className="space-y-4">

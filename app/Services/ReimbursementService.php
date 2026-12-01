@@ -392,8 +392,8 @@ class ReimbursementService implements IReimbursementService
     {
         $account = Account::query()->where('user_id', $user->id)->whereKey($accountId)->first();
 
-        if ($account === null || $account->type === 'credit') {
-            throw ValidationException::withMessages([$field => 'Escolha uma conta (cartão de crédito não serve).']);
+        if ($account === null || ! $account->canMoveMoney()) {
+            throw ValidationException::withMessages([$field => 'Escolha uma conta (cartão de crédito e vale não servem).']);
         }
 
         return $account;
