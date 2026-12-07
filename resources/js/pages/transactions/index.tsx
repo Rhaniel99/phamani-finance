@@ -254,7 +254,8 @@ export default function TransactionsIndex({
             preserveState: true,
             preserveScroll: true,
             replace: true,
-            only: ['transactions', 'summary', 'filters'],
+            // Transferências também dependem do mês e dos filtros.
+            only: ['transactions', 'summary', 'filters', 'transfers'],
         });
     }
 
