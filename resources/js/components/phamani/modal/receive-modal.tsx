@@ -16,7 +16,7 @@ import {
     confirm as confirmSettlement,
     reject as rejectSettlement,
 } from '@/routes/settlements';
-import { canTransfer } from '@/types/phamani';
+import { canMoveMoney, canTransfer, isReserve } from '@/types/phamani';
 import type { Account, PendingSettlement, Receivable } from '@/types/phamani';
 
 interface ReceiveModalProps {
@@ -38,8 +38,12 @@ export function ReceiveModal({
     onClose,
 }: ReceiveModalProps) {
     const moneyAccounts = useMemo(
-        // Receber pode cair direto num cofre (ex.: devolução da reposição da reserva).
-        () => accounts.filter(canTransfer),
+        // Contas primeiro (a primeira é a sugerida); cofres no fim, só se você escolher
+        // (ex.: devolução da reposição da reserva).
+        () => [
+            ...accounts.filter(canMoveMoney),
+            ...accounts.filter((a) => canTransfer(a) && !canMoveMoney(a)),
+        ],
         [accounts],
     );
 
@@ -159,7 +163,9 @@ export function ReceiveModal({
                                     >
                                         {moneyAccounts.map((a) => (
                                             <option key={a.id} value={a.id}>
-                                                {a.name}
+                                                {isReserve(a)
+                                                    ? `Cofre · ${a.name}`
+                                                    : a.name}
                                             </option>
                                         ))}
                                     </select>
@@ -283,7 +289,7 @@ function PendingToConfirm({
                 >
                     {accounts.map((a) => (
                         <option key={a.id} value={a.id}>
-                            Caiu em {a.name}
+                            Caiu em {isReserve(a) ? `cofre ${a.name}` : a.name}
                         </option>
                     ))}
                 </select>
