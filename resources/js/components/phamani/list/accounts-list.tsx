@@ -8,6 +8,7 @@ import {
 } from '@/components/phamani/modal/reserve-modal';
 import { TransferModal } from '@/components/phamani/modal/transfer-modal';
 import { formatCurrency, formatDate } from '@/lib/format';
+import { show as accountShow } from '@/routes/accounts';
 import { show as cardShow } from '@/routes/cards';
 import {
     ACCOUNT_TYPE_LABELS,
@@ -68,34 +69,40 @@ export function AccountsList({
 
                 <div className="space-y-3">
                     {visible.map((account) => (
-                        <motion.div
+                        <Link
                             key={account.id}
-                            whileHover={{ scale: 1.01 }}
-                            className="flex items-center justify-between rounded-2xl bg-gradient-to-br from-[#3D2817] to-[#6B4F3A] p-4 text-[#F5EFE6] shadow-lg"
+                            href={accountShow.url(account.id)}
+                            className="block"
+                            title="Ver extrato da conta"
                         >
-                            <div className="flex items-center gap-3">
-                                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10">
-                                    <Wallet className="h-5 w-5 opacity-90" />
+                            <motion.div
+                                whileHover={{ scale: 1.01 }}
+                                className="flex items-center justify-between rounded-2xl bg-gradient-to-br from-[#3D2817] to-[#6B4F3A] p-4 text-[#F5EFE6] shadow-lg"
+                            >
+                                <div className="flex items-center gap-3">
+                                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10">
+                                        <Wallet className="h-5 w-5 opacity-90" />
+                                    </div>
+                                    <div>
+                                        <p className="text-sm font-bold">
+                                            {account.name}
+                                        </p>
+                                        <p className="text-xs opacity-70">
+                                            {ACCOUNT_TYPE_LABELS[account.type]}
+                                        </p>
+                                    </div>
                                 </div>
-                                <div>
-                                    <p className="text-sm font-bold">
-                                        {account.name}
-                                    </p>
-                                    <p className="text-xs opacity-70">
-                                        {ACCOUNT_TYPE_LABELS[account.type]}
-                                    </p>
-                                </div>
-                            </div>
 
-                            <div className="text-right">
-                                <p className="text-[10px] uppercase opacity-60">
-                                    Saldo
-                                </p>
-                                <p className="text-sm font-bold">
-                                    {formatCurrency(account.balance)}
-                                </p>
-                            </div>
-                        </motion.div>
+                                <div className="text-right">
+                                    <p className="text-[10px] uppercase opacity-60">
+                                        Saldo
+                                    </p>
+                                    <p className="text-sm font-bold">
+                                        {formatCurrency(account.balance)}
+                                    </p>
+                                </div>
+                            </motion.div>
+                        </Link>
                     ))}
                 </div>
             </div>

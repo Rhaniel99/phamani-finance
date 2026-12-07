@@ -5,17 +5,42 @@ namespace App\Http\Controllers;
 use App\DTOs\Account\StoreAccountData;
 use App\DTOs\Account\UpdateAccountData;
 use App\Interfaces\Services\IAccountService;
+use App\Interfaces\Services\IAccountStatementService;
 use App\Models\Account;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class AccountController extends Controller
 {
     public function __construct(
         protected IAccountService $service,
+        protected IAccountStatementService $statements,
     ) {}
+
+    /**
+     * Extrato da conta: tudo que mexeu no saldo, mês a mês. Cartão tem a própria página (faturas).
+     */
+    public function show(Request $request, Account $account): Response|RedirectResponse
+    {
+        $userId = (string) $request->user()?->getAuthIdentifier();
+        abort_unless($account->user_id === $userId, 404);
+
+        if ($account->isCreditCard()) {
+            return redirect()->route('cards.show', ['account' => $account->id]);
+        }
+
+        $month = $request->string('month')->toString();
+        $month = preg_match('/^\d{4}-\d{2}$/', $month) ? $month : now()->format('Y-m');
+
+        return Inertia::render('accounts/show', [
+            'account' => $account->only(['id', 'name', 'type', 'balance']),
+            'statement' => $this->statements->statement($account, $month),
+            'accounts' => fn () => $this->service->listForUser($userId),
+        ]);
+    }
 
     public function store(Request $request, StoreAccountData $data): RedirectResponse
     {

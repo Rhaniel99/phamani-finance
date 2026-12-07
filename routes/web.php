@@ -65,6 +65,7 @@ Route::middleware('auth')->group(function () {
     Route::post('accounts', [AccountController::class, 'store'])->name('accounts.store');
     Route::put('accounts/{account}', [AccountController::class, 'update'])->name('accounts.update');
     Route::get('accounts/{account}/impact', [AccountController::class, 'impact'])->name('accounts.impact');
+    Route::get('accounts/{account}', [AccountController::class, 'show'])->name('accounts.show');
     Route::delete('accounts/{account}', [AccountController::class, 'destroy'])->name('accounts.destroy');
 
     // Cofre: rendimento e sugestão de reserva de emergência

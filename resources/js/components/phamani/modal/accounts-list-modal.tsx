@@ -1,4 +1,5 @@
-import { Pencil } from 'lucide-react';
+import { Link } from '@inertiajs/react';
+import { History, Pencil } from 'lucide-react';
 import { AccountIcon } from '@/components/phamani/account-icon';
 import {
     Dialog,
@@ -8,6 +9,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { formatCurrency } from '@/lib/format';
+import { show as accountShow } from '@/routes/accounts';
 import {
     ACCOUNT_TYPE_LABELS,
     canMoveMoney,
@@ -100,6 +102,16 @@ export function AccountsListModal({
                                         {ACCOUNT_TYPE_LABELS[account.type]}
                                     </p>
                                 </div>
+                                {!isCreditCard(account) && (
+                                    <Link
+                                        href={accountShow.url(account.id)}
+                                        aria-label={`Extrato de ${account.name}`}
+                                        title="Extrato"
+                                        className="rounded-md p-1.5 text-[#8B7355] hover:bg-[#E8DCC4] hover:text-[#3D2817]"
+                                    >
+                                        <History className="h-3.5 w-3.5" />
+                                    </Link>
+                                )}
                                 {onEdit && (
                                     <button
                                         type="button"
