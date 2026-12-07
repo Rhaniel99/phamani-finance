@@ -6,9 +6,11 @@ use App\DTOs\Transaction\StoreTransactionData;
 use App\Interfaces\Repositories\IRecurringTransactionRepository;
 use App\Interfaces\Repositories\ITransactionRepository;
 use App\Interfaces\Services\IBalanceService;
+use App\Interfaces\Services\ICreditCardService;
 use App\Interfaces\Services\IRecurringTransactionService;
 use App\Interfaces\Services\ISplitService;
 use App\Interfaces\Services\ITagService;
+use App\Models\Account;
 use App\Models\RecurringTransaction;
 use App\Models\Transaction;
 use Carbon\CarbonImmutable;
@@ -22,6 +24,7 @@ class RecurringTransactionService implements IRecurringTransactionService
         protected IBalanceService $balance,
         protected ISplitService $splits,
         protected ITagService $tags,
+        protected ICreditCardService $cards,
     ) {}
 
     public function createRecurringTransaction(string $userId, StoreTransactionData $dto): RecurringTransaction
@@ -149,6 +152,91 @@ class RecurringTransactionService implements IRecurringTransactionService
     public function end(RecurringTransaction $recurring): void
     {
         $recurring->forceFill(['end_date' => now()->toDateString()])->save();
+    }
+
+    public function projections(string $userId, string $month, array $filters = []): array
+    {
+        $start = CarbonImmutable::createFromFormat('!Y-m', $month)->startOfMonth();
+        $end = $start->endOfMonth();
+        $byPayment = ($filters['view'] ?? 'payment') === 'payment';
+
+        if ($end->toDateString() < now()->toDateString()) {
+            return [];
+        }
+
+        $recurrings = RecurringTransaction::query()
+            ->where('user_id', $userId)
+            ->whereDate('next_run', '<=', $end->toDateString())
+            ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', $start->subMonths(2)->toDateString()))
+            ->with('category:id,name,color,icon')
+            ->get();
+
+        $cards = Account::query()->where('user_id', $userId)->where('type', 'credit')->get()->keyBy('id');
+        $out = [];
+
+        foreach ($recurrings as $recurring) {
+            // Base: a ocorrência mais recente (mesmo "último valor" do lançamento automático).
+            $last = Transaction::query()
+                ->where('recurring_id', $recurring->id)
+                ->orderByDesc('date')
+                ->orderByDesc('created_at')
+                ->with('category:id,name,color,icon')
+                ->first();
+
+            $accountId = $last !== null ? $last->account_id : $recurring->account_id;
+            $type = $last->type ?? $recurring->type;
+            $categoryId = $last->category_id ?? $recurring->category_id;
+
+            if (($filters['account_id'] ?? null) && $filters['account_id'] !== $accountId) {
+                continue;
+            }
+            if (($filters['category_id'] ?? null) && $filters['category_id'] !== $categoryId) {
+                continue;
+            }
+            if (($filters['type'] ?? null) && $filters['type'] !== $type) {
+                continue;
+            }
+
+            $card = $accountId !== null ? $cards->get($accountId) : null;
+            $accountInfo = $accountId === null ? null : ($card?->only(['id', 'name', 'type'])
+                ?? Account::query()->whereKey($accountId)->first(['id', 'name', 'type'])?->only(['id', 'name', 'type']));
+            $anchor = ($recurring->anchor_date ?? $recurring->next_run)->toImmutable();
+            $date = $recurring->next_run->toImmutable();
+
+            for ($guard = 0; $guard < 400 && $date->toDateString() <= $end->toDateString(); $guard++) {
+                if ($recurring->end_date !== null && $date->toDateString() > $recurring->end_date->toDateString()) {
+                    break;
+                }
+
+                // Mês em que conta: data da compra, ou vencimento da fatura no modo "por pagamento".
+                $payDate = $card !== null && $byPayment && $card->isConfiguredCard()
+                    ? $this->cards->periodFor($card, $date)['due_date']
+                    : $date;
+
+                if ($payDate->toDateString() >= $start->toDateString() && $payDate->toDateString() <= $end->toDateString()) {
+                    $out[] = [
+                        'id' => 'projected:'.$recurring->id.':'.$date->toDateString(),
+                        'recurring_id' => $recurring->id,
+                        'name' => $last->name ?? $recurring->name,
+                        'type' => $type,
+                        'amount' => (float) ($last !== null ? $last->amount : $recurring->amount),
+                        'total_amount' => $last?->total_amount !== null ? (float) $last->total_amount : null,
+                        'date' => $date->toDateString(),
+                        'payment_date' => $payDate->toDateString(),
+                        'account' => $accountInfo,
+                        'paid_by_contact_id' => $last?->paid_by_contact_id,
+                        'category' => ($last->category ?? $recurring->category)?->only(['id', 'name', 'color', 'icon']),
+                        'frequency' => $recurring->frequency->value,
+                    ];
+                }
+
+                $date = $recurring->frequency->nextFromAnchor($anchor, $date)->toImmutable();
+            }
+        }
+
+        usort($out, fn (array $a, array $b) => [$b['payment_date'], $a['name']] <=> [$a['payment_date'], $b['name']]);
+
+        return $out;
     }
 
     private function shouldRun(RecurringTransaction $recurring, string $today): bool

@@ -54,6 +54,7 @@ import type {
     Paginated,
     Transaction,
     TransactionFilters,
+    ProjectedTransaction,
     TransactionKind,
     Transfer,
     TransactionsSummary,
@@ -67,6 +68,8 @@ interface TransactionsPageProps {
     categories: Category[];
     /** Transferências do mês (vazio com filtros de receita/despesa ou "todo o período"). */
     transfers?: Transfer[];
+    /** Recorrências previstas do mês (ainda não lançadas). */
+    projected?: ProjectedTransaction[];
 }
 
 const STATUSES: Array<{
@@ -126,6 +129,7 @@ function dayLabel(date: string): string {
 type ListEntry =
     | { kind: 'row'; transaction: Transaction }
     | { kind: 'transfer'; transfer: Transfer }
+    | { kind: 'projected'; projected: ProjectedTransaction }
     | {
           kind: 'invoice';
           key: string;
@@ -142,6 +146,7 @@ function groupByDay(
     items: Transaction[],
     byPayment: boolean,
     transfers: Transfer[] = [],
+    projected: ProjectedTransaction[] = [],
 ) {
     const dateOf = (t: Transaction) =>
         byPayment ? paymentDate(t) : t.date.slice(0, 10);
@@ -192,6 +197,18 @@ function groupByDay(
         }
     }
 
+    // Recorrências previstas: entram no dia (no da fatura, se for no cartão) e no saldo do dia.
+    for (const p of projected) {
+        const date = byPayment ? p.payment_date : p.date;
+        let group = groups.find((g) => g.date === date);
+        if (!group) {
+            group = { date, entries: [], net: 0 };
+            groups.push(group);
+        }
+        group.entries.push({ kind: 'projected', projected: p });
+        group.net += (p.type === 'income' ? 1 : -1) * p.amount;
+    }
+
     // Transferências: entram no dia, sem mudar o saldo do dia (o dinheiro só mudou de conta).
     for (const transfer of transfers) {
         const date = transfer.date.slice(0, 10);
@@ -214,6 +231,7 @@ export default function TransactionsIndex({
     accounts,
     categories,
     transfers = [],
+    projected = [],
 }: TransactionsPageProps) {
     const [isTransferOpen, setIsTransferOpen] = useState(false);
     const [selected, setSelected] = useState<Transaction | null>(null);
@@ -255,7 +273,13 @@ export default function TransactionsIndex({
             preserveScroll: true,
             replace: true,
             // Transferências também dependem do mês e dos filtros.
-            only: ['transactions', 'summary', 'filters', 'transfers'],
+            only: [
+                'transactions',
+                'summary',
+                'filters',
+                'transfers',
+                'projected',
+            ],
         });
     }
 
@@ -308,7 +332,12 @@ export default function TransactionsIndex({
         filters.status
     );
     const byPayment = !isAll && filters.view !== 'purchase';
-    const groups = groupByDay(list.items, byPayment, isAll ? [] : transfers);
+    const groups = groupByDay(
+        list.items,
+        byPayment,
+        isAll ? [] : transfers,
+        isAll ? [] : projected,
+    );
 
     return (
         <>
@@ -476,11 +505,21 @@ export default function TransactionsIndex({
                             label="Receitas"
                             value={summary.income}
                             tone="income"
+                            hint={
+                                summary.projected?.income
+                                    ? `inclui ${formatCurrency(summary.projected.income)} previstos`
+                                    : undefined
+                            }
                         />
                         <SummaryCard
                             label="Despesas"
                             value={summary.expense}
                             tone="expense"
+                            hint={
+                                summary.projected?.expense
+                                    ? `inclui ${formatCurrency(summary.projected.expense)} previstos`
+                                    : undefined
+                            }
                         />
                         <SummaryCard
                             label="Saldo do mês"
@@ -684,7 +723,12 @@ export default function TransactionsIndex({
                                 </div>
                                 <ul className="divide-y divide-[#E8DCC4] overflow-hidden rounded-3xl border border-[#E8DCC4] bg-white shadow-sm">
                                     {group.entries.map((entry) =>
-                                        entry.kind === 'transfer' ? (
+                                        entry.kind === 'projected' ? (
+                                            <ProjectedRow
+                                                key={entry.projected.id}
+                                                projected={entry.projected}
+                                            />
+                                        ) : entry.kind === 'transfer' ? (
                                             <TransferRow
                                                 key={entry.transfer.id}
                                                 transfer={entry.transfer}
@@ -1043,11 +1087,13 @@ function SummaryCard({
     value,
     tone,
     highlight = false,
+    hint,
 }: {
     label: string;
     value: number;
     tone: 'income' | 'expense' | 'muted';
     highlight?: boolean;
+    hint?: string;
 }) {
     return (
         <div
@@ -1071,7 +1117,51 @@ function SummaryCard({
             >
                 {formatCurrency(value)}
             </p>
+            {hint && <p className="text-[11px] text-[#8B7355]">{hint}</p>}
         </div>
+    );
+}
+
+/**
+ * Recorrência prevista: ainda não foi lançada (é lançada no dia). Aparece para o mês não parecer
+ * mais leve do que é; repete o último valor da recorrência.
+ */
+function ProjectedRow({ projected }: { projected: ProjectedTransaction }) {
+    const isCard = projected.account?.type === 'credit';
+
+    return (
+        <li className="flex items-center gap-4 border-l-2 border-dashed border-[#D4C5A9] px-4 py-3 opacity-70 md:px-6">
+            <CategoryIcon
+                category={projected.category}
+                className="h-10 w-10 shrink-0 rounded-xl"
+                iconClassName="h-5 w-5"
+            />
+            <div className="min-w-0 flex-1">
+                <p className="truncate font-bold text-[#3D2817]">
+                    {projected.name}
+                </p>
+                <p className="truncate text-xs text-[#8B7355]">
+                    {projected.category?.name ?? 'Sem categoria'}
+                    {projected.account && ` · ${projected.account.name}`}
+                    {isCard &&
+                        ` · compra em ${projected.date.slice(8, 10)}/${projected.date.slice(5, 7)}`}{' '}
+                    <span className="ml-1 rounded-full bg-[#F5EFE6] px-1.5 py-0.5 text-[10px] font-bold text-[#8B7355] uppercase">
+                        Prevista · recorrente
+                    </span>
+                </p>
+            </div>
+            <span
+                className={cn(
+                    'shrink-0 font-bold',
+                    projected.type === 'income'
+                        ? 'text-[#1F5428]'
+                        : 'text-[#3D2817]',
+                )}
+            >
+                {projected.type === 'income' ? '+ ' : '- '}
+                {formatCurrency(projected.amount)}
+            </span>
+        </li>
     );
 }
 

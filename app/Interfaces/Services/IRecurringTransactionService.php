@@ -24,4 +24,14 @@ interface IRecurringTransactionService
      * Encerra a recorrência a partir de hoje: nenhuma nova ocorrência é lançada.
      */
     public function end(RecurringTransaction $recurring): void;
+
+    /**
+     * Ocorrências previstas (ainda não lançadas) que caem no mês, para os meses futuros não
+     * parecerem mais leves do que são. Cada uma repete o último valor lançado da recorrência.
+     * No modo "por pagamento", compra no cartão cai no mês em que a fatura vence.
+     *
+     * @param  array{account_id?: string|null, category_id?: string|null, type?: string|null, view?: string|null}  $filters
+     * @return list<array<string, mixed>>
+     */
+    public function projections(string $userId, string $month, array $filters = []): array;
 }

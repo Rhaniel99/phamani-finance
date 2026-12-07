@@ -7,6 +7,7 @@ use App\DTOs\Transaction\UpdateTransactionData;
 use App\Interfaces\Services\IAccountService;
 use App\Interfaces\Services\ICategoryService;
 use App\Interfaces\Services\IPaymentService;
+use App\Interfaces\Services\IRecurringTransactionService;
 use App\Interfaces\Services\ITransactionService;
 use App\Interfaces\Services\ITransferService;
 use App\Models\Transaction;
@@ -24,6 +25,7 @@ class TransactionController extends Controller
         protected IAccountService $accountService,
         protected ICategoryService $categoryService,
         protected ITransferService $transfers,
+        protected IRecurringTransactionService $recurring,
     ) {}
 
     public function index(Request $request): Response
@@ -54,6 +56,23 @@ class TransactionController extends Controller
         unset($filters['all']);
         $filters['view'] ??= 'payment';
 
+        // Recorrências previstas (ainda não lançadas) do mês: entram na lista e nos totais.
+        $projected = null;
+        $projections = function () use (&$projected, $all, $filters, $userId): array {
+            if ($projected !== null) {
+                return $projected;
+            }
+
+            $compatible = ! $all
+                && empty($filters['tag_id']) && empty($filters['search'])
+                && in_array($filters['kind'] ?? null, [null, 'recurring'], true)
+                && in_array($filters['status'] ?? null, [null, 'pending'], true);
+
+            return $projected = $compatible
+                ? $this->recurring->projections($userId, $filters['month'], $filters)
+                : [];
+        };
+
         return Inertia::render('transactions/index', [
             'filters' => (object) array_filter([
                 ...$filters,
@@ -63,7 +82,8 @@ class TransactionController extends Controller
             ]),
             // Um mês cabe inteiro; "todo o período" vem em páginas de 50 ("carregar mais").
             'transactions' => fn () => $this->service->paginateForUser($userId, $filters, $all ? 50 : 500),
-            'summary' => fn () => $all ? null : $this->service->summaryForUser($userId, $filters),
+            'summary' => fn () => $all ? null : $this->withProjections($this->service->summaryForUser($userId, $filters), $projections()),
+            'projected' => fn () => $projections(),
             'accounts' => fn () => $this->accountService->listForUser($userId),
             'categories' => fn () => $this->categoryService->listForUser($userId),
             // Transferências do mês: só sem filtros de receita/despesa (não são nenhuma das duas).
@@ -71,6 +91,28 @@ class TransactionController extends Controller
                 ? []
                 : $this->transfers->forMonth($userId, $filters['month'], $filters['account_id'] ?? null),
         ]);
+    }
+
+    /**
+     * Soma as recorrências previstas aos totais do mês (e informa quanto delas é previsão).
+     *
+     * @param  array<string, mixed>  $summary
+     * @param  list<array<string, mixed>>  $projected
+     * @return array<string, mixed>
+     */
+    private function withProjections(array $summary, array $projected): array
+    {
+        $income = round(array_sum(array_map(fn ($p) => $p['type'] === 'income' ? $p['amount'] : 0, $projected)), 2);
+        $expense = round(array_sum(array_map(fn ($p) => $p['type'] === 'expense' ? $p['amount'] : 0, $projected)), 2);
+
+        $summary['income'] = round($summary['income'] + $income, 2);
+        $summary['expense'] = round($summary['expense'] + $expense, 2);
+        $summary['balance'] = round($summary['income'] - $summary['expense'], 2);
+        $summary['due'] = round($summary['due'] + $income + $expense, 2);
+        $summary['due_count'] += count($projected);
+        $summary['projected'] = ['count' => count($projected), 'income' => $income, 'expense' => $expense];
+
+        return $summary;
     }
 
     public function store(Request $request, StoreTransactionData $data): RedirectResponse
