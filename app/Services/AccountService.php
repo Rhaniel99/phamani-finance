@@ -11,6 +11,7 @@ use App\Interfaces\Services\IInstallmentService;
 use App\Interfaces\Services\IReserveService;
 use App\Interfaces\Services\ITransactionService;
 use App\Models\Account;
+use App\Models\AccountBalanceAdjustment;
 use App\Models\Installment;
 use App\Models\RecurringTransaction;
 use App\Models\Transaction;
@@ -73,6 +74,16 @@ class AccountService implements IAccountService
             $this->reserves->syncAutoStart($account);
         }
 
+        // Saldo inicial entra no extrato da conta.
+        if (abs((float) $account->balance) >= 0.005) {
+            AccountBalanceAdjustment::query()->create([
+                'account_id' => $account->id,
+                'old_balance' => 0,
+                'new_balance' => $account->balance,
+                'reason' => 'initial',
+            ]);
+        }
+
         return $account;
     }
 
@@ -80,6 +91,8 @@ class AccountService implements IAccountService
     {
         return DB::transaction(function () use ($account, $dto) {
             if (! $account->isCreditCard()) {
+                $oldBalance = (float) $account->balance;
+
                 $account->update([
                     'name' => $dto->name,
                     // Correção de saldo: ajusta direto, sem lançar receita ou despesa.
@@ -89,6 +102,16 @@ class AccountService implements IAccountService
 
                 if ($account->isReserve() && $account->wasChanged(['auto_amount', 'auto_day', 'auto_business_day', 'auto_from_account_id'])) {
                     $this->reserves->syncAutoStart($account);
+                }
+
+                // Correção manual de saldo: fica registrada no extrato.
+                if (abs((float) $account->balance - $oldBalance) >= 0.005) {
+                    AccountBalanceAdjustment::query()->create([
+                        'account_id' => $account->id,
+                        'old_balance' => $oldBalance,
+                        'new_balance' => $account->balance,
+                        'reason' => 'correction',
+                    ]);
                 }
 
                 return $account;

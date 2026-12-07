@@ -1,8 +1,9 @@
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import {
     ArrowDownToLine,
     ArrowUpFromLine,
     CalendarClock,
+    History,
     Pencil,
     TrendingUp,
 } from 'lucide-react';
@@ -16,6 +17,7 @@ import {
 } from '@/components/ui/dialog';
 import { formatCurrency, formatDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { show as accountShow } from '@/routes/accounts';
 import { balance as updateBalance } from '@/routes/reserves';
 import type { Account } from '@/types/phamani';
 
@@ -245,6 +247,13 @@ export function ReserveModal({
                         <p className="mt-1 text-xs text-[#A65D57]">{error}</p>
                     )}
                 </div>
+
+                <Link
+                    href={accountShow.url(reserve.id)}
+                    className="flex items-center justify-center gap-2 text-sm font-bold text-[#6B4E3D] hover:underline"
+                >
+                    <History className="h-4 w-4" /> Ver extrato do cofre
+                </Link>
 
                 <button
                     type="button"
