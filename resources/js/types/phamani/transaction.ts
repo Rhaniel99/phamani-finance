@@ -148,4 +148,22 @@ export interface TransactionsSummary {
     overdue: number;
     overdue_count: number;
     count: number;
+    /** Quanto dos totais é recorrência prevista (ainda não lançada). */
+    projected?: { count: number; income: number; expense: number };
+}
+
+/** Ocorrência prevista de uma recorrência (ainda não lançada; só aparece na lista). */
+export interface ProjectedTransaction {
+    id: string;
+    recurring_id: string;
+    name: string;
+    type: 'income' | 'expense';
+    amount: number;
+    total_amount: number | null;
+    date: string;
+    payment_date: string;
+    account: { id: string; name: string; type: string } | null;
+    paid_by_contact_id: string | null;
+    category: Transaction['category'];
+    frequency: string;
 }
