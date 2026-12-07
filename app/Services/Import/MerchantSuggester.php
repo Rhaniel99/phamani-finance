@@ -34,6 +34,9 @@ class MerchantSuggester
         ['/^TIM\b/', 'tim', 'TIM', []],
     ];
 
+    /** Cidades que aparecem no fim da descrição na fatura em PDF. */
+    private const CITIES = '/(?:\s+(?:MANAUS|SAO PAULO|SAO BERNARDO|RIO DE JANEI\w*|OSASCO|CURITIBA|JUNDIAI|GUARULHOS|BARUERI|CAMPINAS|BELO HORIZON\w*|PORTO ALEGRE|BRASILIA|SALVADOR|RECIFE|FORTALEZA|BELEM|GOIANIA|FLORIANOPOLIS|BALSAMO|MARINGA|VIANA|BERNARDO|SAO))+$/';
+
     /** Prefixos de adquirente/maquininha que não fazem parte do nome. */
     private const PREFIXES = '/^(?:DL|EC|MP|EBN|PG|PAG|PAGSEGURO|MTD|IFD|IFOODCOM|SUMUP|SUM|STONE|CIELO|PAYPAL|PP|GETNET|ZP|ZOOP|LV|DM|PIC|PICPAY)\s*\*?\s+/';
 
@@ -84,8 +87,13 @@ class MerchantSuggester
         $upper = strtoupper($ascii);
         $upper = preg_replace('/\d{3,}/', ' ', $upper) ?? $upper;
         $upper = preg_replace('/[^A-Z0-9]+/', ' ', $upper) ?? $upper;
+        $upper = trim(preg_replace('/\s+/', ' ', $upper) ?? $upper);
 
-        return trim(preg_replace('/\s+/', ' ', $upper) ?? $upper);
+        // A fatura em PDF traz a cidade no fim ("BOBS MANAUS"); o extrato do app, não.
+        // Tira para a mesma loja ter a mesma chave nos dois formatos.
+        $without = preg_replace(self::CITIES, '', $upper) ?? $upper;
+
+        return $without !== '' ? trim($without) : $upper;
     }
 
     /**

@@ -36,74 +36,158 @@ class BradescoStatementParser
     public function parse(array $bands, ?string $fallbackDate = null): array
     {
         $statementDate = null;
+        $dueDate = null;
         $sections = [];
         $lines = [];
         $unparsed = [];
         $current = null;
 
-        foreach ($bands as $band => $text) {
-            foreach (preg_split('/\R/u', $text) ?: [] as $raw) {
-                $raw = trim($raw);
-                if ($raw === '') {
-                    continue;
-                }
+        $rows = $this->joinWrapped($this->rows($bands));
 
-                if ($statementDate === null && preg_match('#Data:?\s*(\d{2})/(\d{2})/(\d{4})#u', $raw, $m)) {
-                    $statementDate = sprintf('%04d-%02d-%02d', $m[3], $m[2], $m[1]);
+        foreach ($rows as $i => [$band, $raw]) {
+            if ($statementDate === null && preg_match('#Data:?\s*(\d{2})/(\d{2})/(\d{4})#u', $raw, $m)) {
+                $statementDate = sprintf('%04d-%02d-%02d', $m[3], $m[2], $m[1]);
 
-                    continue;
-                }
-
-                if (preg_match('/^\W*Total\s+para:?\s*(.*?)(?:\s+R\$\s*(-?[\d.,\s]*\d))?\W*$/iu', $raw, $m)) {
-                    $current ??= $this->openSection($sections, null, null);
-                    $sections[$current]['total'] = isset($m[2]) && $m[2] !== '' ? $this->amount($m[2]) : null;
-                    $sections[$current]['label'] = $sections[$current]['label'] ?: trim($m[1]);
-                    $current = null;
-
-                    continue;
-                }
-
-                if (stripos($raw, 'XXXX') !== false && preg_match('/(\d{4})\W*$/u', $raw, $m)) {
-                    $holder = trim(preg_replace('/\s+-\s+.*$/u', '', ltrim($raw, ' |')) ?? '');
-                    $current = $this->openSection($sections, $holder, $m[1]);
-
-                    continue;
-                }
-
-                $item = $this->item($raw);
-                if ($item === null) {
-                    // Tem valor mas não deu para entender: mostra na revisão para você lançar à mão.
-                    if (preg_match(self::MONEY, $raw)) {
-                        $unparsed[] = ['band' => (int) $band, 'raw' => $raw];
-                    }
-
-                    continue;
-                }
-
-                $current ??= $this->openSection($sections, null, null);
-                $lines[] = [
-                    'index' => count($lines),
-                    'band' => (int) $band,
-                    'section' => $current,
-                    'raw' => $raw,
-                    ...$item,
-                    'date' => null,
-                    'pair' => null,
-                    'deduction' => 0.0,
-                ];
+                continue;
             }
+
+            // Fatura em PDF: "Vencimento" e a data na mesma linha ou na seguinte.
+            if ($dueDate === null && preg_match('/\bVencimento\b/iu', $raw)) {
+                $probe = $raw.' '.($rows[$i + 1][1] ?? '');
+                if (preg_match('#Vencimento\D{0,20}(\d{2})/(\d{2})/(\d{4})#iu', $probe, $m)) {
+                    $dueDate = sprintf('%04d-%02d-%02d', $m[3], $m[2], $m[1]);
+                }
+            }
+
+            // "Total para as próximas faturas" é dos parcelados futuros, não de uma seção.
+            if (preg_match('/pr[oó]ximas?\s+faturas?/iu', $raw)) {
+                continue;
+            }
+
+            if (preg_match('/^\W*Total\s+para:?\s*(.*?)(?:\s+(?:R\$\s*)?(-?\s?[\d.]*\d,\d{2}))?\W*$/iu', $raw, $m)) {
+                $current ??= $this->openSection($sections, null, null);
+                $sections[$current]['total'] = isset($m[2]) && $m[2] !== '' ? $this->amount($m[2]) : null;
+                $sections[$current]['label'] = $sections[$current]['label'] ?: trim($m[1]);
+                $current = null;
+
+                continue;
+            }
+
+            if (stripos($raw, 'XXXX') !== false && preg_match('/(\d{4})\W*$/u', $raw, $m)) {
+                // Mesmo cartão de novo (ex.: "Número do Cartão ...8140" e depois "FULANO Cartão ...8140"): mesma seção.
+                $holder = preg_match('/^\W*N[uú]mero do Cart[aã]o/iu', $raw)
+                    ? ''
+                    : trim(preg_replace('/\s+(?:-\s+.*|Cart[aã]o\b.*)$/iu', '', ltrim($raw, ' |')) ?? '');
+
+                $last = $sections === [] ? null : count($sections) - 1;
+                if ($last !== null && $sections[$last]['last4'] === $m[1] && $sections[$last]['total'] === null) {
+                    $current = $last;
+                    $sections[$last]['label'] = $sections[$last]['label'] ?: $holder;
+                } else {
+                    $current = $this->openSection($sections, $holder, $m[1]);
+                }
+
+                continue;
+            }
+
+            $item = $this->item($raw);
+            if ($item === null) {
+                // Linha com data e valor que não deu para entender: mostra para você lançar à mão.
+                if (preg_match('#^\W*\d{1,2}/\d{2}\b#u', $raw) && preg_match(self::MONEY, $raw)) {
+                    $unparsed[] = ['band' => (int) $band, 'raw' => $raw];
+                }
+
+                continue;
+            }
+
+            $current ??= $this->openSection($sections, null, null);
+            $lines[] = [
+                'index' => count($lines),
+                'band' => (int) $band,
+                'section' => $current,
+                'raw' => $raw,
+                ...$item,
+                'date' => null,
+                'pair' => null,
+                'deduction' => 0.0,
+            ];
         }
 
-        $reference = $statementDate ?? $fallbackDate ?? date('Y-m-d');
+        // Ano das datas "dd/mm": pela data do extrato ou, na fatura, pelo vencimento.
+        $reference = $statementDate ?? $dueDate ?? $fallbackDate ?? date('Y-m-d');
         $lines = $this->resolveDates($lines, $reference);
         $lines = $this->pairRefunds($lines);
 
         return [
             'statement_date' => $statementDate,
+            'due_date' => $dueDate,
             'sections' => $this->checkSections($sections, $lines),
             'lines' => $lines,
             'unparsed' => $unparsed,
         ];
+    }
+
+    /**
+     * Linhas de todas as faixas, com a faixa de origem.
+     *
+     * @param  list<string>  $bands
+     * @return list<array{int, string}>
+     */
+    private function rows(array $bands): array
+    {
+        $rows = [];
+        foreach ($bands as $band => $text) {
+            foreach (preg_split('/\R/u', $text) ?: [] as $raw) {
+                $raw = trim($raw);
+                if ($raw !== '') {
+                    $rows[] = [(int) $band, $raw];
+                }
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Fatura em PDF quebra lançamentos longos em várias linhas
+     * ("07/11 AMAZONMKTPLC" / "MSANTOS01/02" / "SAO PAULO 26,90 -"): junta até achar o valor.
+     *
+     * @param  list<array{int, string}>  $rows
+     * @return list<array{int, string}>
+     */
+    private function joinWrapped(array $rows): array
+    {
+        $out = [];
+        $count = count($rows);
+
+        for ($i = 0; $i < $count; $i++) {
+            [$band, $raw] = $rows[$i];
+
+            if (preg_match('#^\W*\d{2}/\d{2}\s+\S#u', $raw) && ! $this->endsWithMoney($raw)) {
+                $joined = $raw;
+                for ($j = $i + 1; $j < min($count, $i + 5); $j++) {
+                    $next = $rows[$j][1];
+                    if (preg_match('#^\W*\d{2}/\d{2}\s#u', $next) || preg_match('/^\W*Total\b/iu', $next)) {
+                        break;
+                    }
+                    $joined .= ' '.$next;
+                    if ($this->endsWithMoney($next)) {
+                        $raw = $joined;
+                        $i = $j;
+                        break;
+                    }
+                }
+            }
+
+            $out[] = [$band, $raw];
+        }
+
+        return $out;
+    }
+
+    private function endsWithMoney(string $raw): bool
+    {
+        return (bool) preg_match('/\d,\d{2}\s*-?\s*\W*$/u', $raw);
     }
 
     /**
@@ -133,20 +217,25 @@ class BradescoStatementParser
         }
 
         $amount = $this->amount($last[0]);
+        // Fatura em PDF marca crédito com "-" depois do valor ("2.807,67 -").
+        if (str_contains($tail, '-') && $amount > 0) {
+            $amount = -$amount;
+        }
 
         // Descrição: até o primeiro valor, sem as colunas de moeda ("USD", "usD", "R$", "RS"...).
         $description = substr($rest, 0, $values[0][0][1]);
         $description = preg_replace('/(?:\s+(?:u\s?s\s?[d$]|r\s?[$s§5]|u\$|\$))+\s*$/iu', '', $description) ?? $description;
         $description = $this->cleanDescription($description);
 
-        // Parcela no fim da descrição: "PARC 01/04", "PARCELA 2/10" ou só "01/04".
+        // Parcela: "PARC 01/04", "LOJA 3/10", e na fatura em PDF no meio da linha, às vezes grudada
+        // ("SHOPEE Webcontinent02/12 Viana", "MP ALIEXPRESS 03/10 OSASCO"). O que vem depois é a cidade.
         $installment = null;
-        if (preg_match('#\s+(?:PARC(?:ELA)?\.?\s*)?(\d{1,2})\s*/\s*(\d{1,2})$#iu', $description, $p)) {
-            $number = (int) $p[1];
-            $count = (int) $p[2];
+        if (preg_match('#(?:^|\s|(?<=[A-Za-z]))(?:PARC(?:ELA)?\.?\s*)?(\d{1,2})\s*/\s*(\d{1,2})(?=\s|$)#iu', $description, $p, PREG_OFFSET_CAPTURE)) {
+            $number = (int) $p[1][0];
+            $count = (int) $p[2][0];
             if ($number >= 1 && $count >= 2 && $count <= 48 && $number <= $count) {
                 $installment = ['number' => $number, 'count' => $count];
-                $description = $this->cleanDescription(substr($description, 0, -strlen($p[0])));
+                $description = $this->cleanDescription(substr($description, 0, $p[0][1]));
             }
         }
 
@@ -300,6 +389,35 @@ class BradescoStatementParser
             }
         }
 
+        // Estorno de uma compra parcelada inteira (ex.: crédito de 2.279,05 e as 12 parcelas
+        // lançadas de uma vez): o crédito anula todas as parcelas da mesma loja que somam o valor.
+        foreach ($lines as $i => $refund) {
+            if ($refund['kind'] !== 'refund') {
+                continue;
+            }
+
+            $group = [];
+            $sum = 0.0;
+            foreach ($lines as $j => $purchase) {
+                if ($purchase['kind'] === 'purchase'
+                    && $purchase['pair'] === null
+                    && $purchase['section'] === $refund['section']
+                    && $this->sameMerchant($purchase['description'], $refund['description'])) {
+                    $group[] = $j;
+                    $sum += $purchase['amount'];
+                }
+            }
+
+            if (count($group) >= 2 && abs($sum + $refund['amount']) < 0.005) {
+                $lines[$i]['kind'] = 'refunded';
+                $lines[$i]['pair'] = $group[0];
+                foreach ($group as $j) {
+                    $lines[$j]['kind'] = 'refunded';
+                    $lines[$j]['pair'] = $i;
+                }
+            }
+        }
+
         return $lines;
     }
 
@@ -320,18 +438,25 @@ class BradescoStatementParser
     public function checkSections(array $sections, array $lines): array
     {
         foreach ($sections as $s => $section) {
+            // No extrato do app o total inclui saldo anterior e pagamento; na fatura em PDF, não.
             $sum = 0.0;
+            $purchases = 0.0;
             foreach ($lines as $line) {
                 if ($line['section'] === $s) {
                     $sum += $line['amount'];
+                    if (! in_array($line['kind'], ['balance', 'payment'], true)) {
+                        $purchases += $line['amount'];
+                    }
                 }
             }
             $sum = round($sum, 2);
+            $purchases = round($purchases, 2);
 
-            $sections[$s]['sum'] = $sum;
-            $sections[$s]['ok'] = $section['total'] === null
-                ? abs($sum) < 0.005
-                : abs($sum - $section['total']) < 0.005;
+            $total = $section['total'];
+            $matches = fn (float $value) => $total === null ? abs($value) < 0.005 : abs($value - $total) < 0.005;
+
+            $sections[$s]['sum'] = $matches($purchases) && ! $matches($sum) ? $purchases : $sum;
+            $sections[$s]['ok'] = $matches($sum) || $matches($purchases);
         }
 
         return array_values($sections);

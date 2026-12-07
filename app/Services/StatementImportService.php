@@ -89,7 +89,7 @@ class StatementImportService implements IStatementImportService
 
             $fallback = $import->created_at?->toDateString() ?? now()->toDateString();
             $parsed = $this->parser->parse($bands, $fallback);
-            $parsed = $this->corrector->fix($parsed, $ocr, $parsed['statement_date'] ?? $fallback);
+            $parsed = $this->corrector->fix($parsed, $ocr, $parsed['statement_date'] ?? $parsed['due_date'] ?? $fallback);
 
             if ($parsed['lines'] === []) {
                 throw new RuntimeException('Não encontrei lançamentos no arquivo. É o extrato do cartão do Bradesco (app → Cartões → Extrato)?');
@@ -100,7 +100,8 @@ class StatementImportService implements IStatementImportService
                 'progress' => 100,
                 'stage' => null,
                 'error' => null,
-                'statement_date' => $parsed['statement_date'] ?? $fallback,
+                // Fatura em PDF não tem "Data:"; vale o vencimento.
+                'statement_date' => $parsed['statement_date'] ?? $parsed['due_date'] ?? $fallback,
                 'result' => $parsed,
             ])->save();
         } catch (Throwable $e) {
@@ -122,7 +123,12 @@ class StatementImportService implements IStatementImportService
         /** @var Account $card */
         $card = $import->account;
         $statementDate = CarbonImmutable::parse($import->statement_date ?? $import->created_at ?? now());
-        $default = $this->cards->periodFor($card, $statementDate)['reference_month'];
+        // Fatura em PDF traz o vencimento: é ele que diz de qual fatura se trata
+        // (o mês de referência é o do vencimento). Extrato do app: pela data do extrato.
+        $dueDate = $import->result['due_date'] ?? null;
+        $default = $dueDate !== null
+            ? CarbonImmutable::parse($dueDate)->startOfMonth()
+            : $this->cards->periodFor($card, $statementDate)['reference_month'];
 
         $selected = $reference !== null && preg_match('/^\d{4}-\d{2}/', $reference)
             ? CarbonImmutable::parse(substr($reference, 0, 7).'-01')
