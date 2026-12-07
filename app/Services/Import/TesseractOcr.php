@@ -111,9 +111,10 @@ class TesseractOcr implements IStatementOcr
             return;
         }
 
-        // PDF com camada de texto: não precisa de OCR.
-        $text = $this->run(['pdftotext', '-layout', $path, '-'])['out'];
-        if (preg_match_all('/R\$\s*-?[\d.]+,\d{2}/u', $text) >= 3) {
+        // PDF com camada de texto (fatura mensal): não precisa de OCR. "-raw" mantém cada lançamento
+        // numa linha só (o "-layout" mistura com a coluna da direita da página).
+        $text = $this->run(['pdftotext', '-raw', $path, '-'])['out'];
+        if (preg_match_all('#\d{2}/\d{2}\s.*\d,\d{2}#u', $text) >= 3) {
             foreach (preg_split('/\R/u', $text) ?: [] as $line) {
                 if (trim($line) !== '') {
                     $this->bands[] = ['image' => null, 'top' => 0, 'bottom' => 0, 'psm' => 0, 'text' => $line];

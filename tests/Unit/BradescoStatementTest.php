@@ -60,9 +60,10 @@ class BradescoStatementTest extends TestCase
         $this->assertNotNull($tim);
         $this->assertNull($tim['installment']);
 
-        // Linha com valor que não dá para entender: vai para "unparsed".
-        $result = $parser->parse(['Data: 22/11/2026', 'X? MERCADO Y R$ 0,00 R$ 10,00']);
-        $this->assertSame(['X? MERCADO Y R$ 0,00 R$ 10,00'], array_column($result['unparsed'], 'raw'));
+        // Linha com data e valor que não dá para entender: vai para "unparsed".
+        // Tabela de juros e totais soltos (sem data) não entram.
+        $result = $parser->parse(['Data: 22/11/2026', 'Pagamento de Contas 1,99% 26,67%', '12/11 R$ 10,00 x']);
+        $this->assertSame(['12/11 R$ 10,00 x'], array_column($result['unparsed'], 'raw'));
     }
 
     /**
@@ -72,6 +73,44 @@ class BradescoStatementTest extends TestCase
     private function pick(?array $item): array
     {
         return [$item['description'] ?? null, $item['amount'] ?? null];
+    }
+
+    public function test_reads_the_monthly_invoice_pdf_text(): void
+    {
+        $bands = explode("\n", trim((string) file_get_contents(__DIR__.'/../Fixtures/bradesco-fatura.txt')));
+        $result = (new BradescoStatementParser)->parse($bands, '2026-12-07');
+
+        $this->assertSame('2026-12-10', $result['due_date']);
+        // "Número do Cartão ...1111" e "FULANO Cartão ...1111" são a mesma seção.
+        $this->assertSame(['1111', '2222'], array_column($result['sections'], 'last4'));
+        $this->assertSame('FULANO DE TAL', $result['sections'][0]['label']);
+        // Total da fatura não inclui o pagamento; "Total para as próximas faturas" não é seção.
+        $this->assertSame([22.50, 282.56], array_column($result['sections'], 'total'));
+        $this->assertSame([true, true], array_column($result['sections'], 'ok'));
+        $this->assertSame([], $result['unparsed']);
+
+        $lines = $result['lines'];
+        $byDesc = fn (string $d) => array_values(array_filter($lines, fn ($l) => $l['description'] === $d));
+
+        // Crédito com "-" depois do valor.
+        $this->assertSame(-2807.67, $byDesc('PAGTO ANTECIPADO PIX')[0]['amount']);
+        $this->assertSame('payment', $byDesc('PAGTO ANTECIPADO PIX')[0]['kind']);
+
+        // Parcela no meio da linha (e grudada), com a cidade depois.
+        $this->assertSame(['number' => 3, 'count' => 10], $byDesc('MP ALIEXPRESS')[0]['installment']);
+        $this->assertSame(['number' => 2, 'count' => 12], $byDesc('SHOPEE Webcontinent')[0]['installment']);
+        $this->assertSame('2026-09-16', $byDesc('MP ALIEXPRESS')[0]['date']);
+
+        // Lançamento quebrado em várias linhas: juntado; estorno parcial abatido.
+        $msantos = $byDesc('AMAZONMKTPLC MSANTOS');
+        $this->assertCount(2, $msantos);
+        $this->assertSame([-26.90, 44.35], array_column($msantos, 'amount'));
+        $this->assertSame(26.90, $msantos[1]['deduction']);
+
+        // Compra parcelada estornada inteira: o crédito anula as 3 parcelas.
+        $zebrand = $byDesc('AMAZONMKTPLC ZEBRAND');
+        $this->assertCount(4, $zebrand);
+        $this->assertSame(['refunded'], array_values(array_unique(array_column($zebrand, 'kind'))));
     }
 
     public function test_infers_the_year_from_the_statement_date(): void
@@ -177,6 +216,9 @@ class BradescoStatementTest extends TestCase
         $this->assertSame('Amazon', $suggester->suggest('AMAZONMKTPLC MSANTOSUT', [])['name']);
         $this->assertSame('TIM', $suggester->suggest('TIM 11999990000', [])['name']);
         $this->assertSame('Drogaria Sofia', $suggester->suggest('DROGARIA SOFIA', [])['name']);
+        // Na fatura em PDF vem a cidade no fim: mesma chave que no extrato do app.
+        $this->assertSame('DROGARIA SOFIA', $suggester->key('DROGARIA SOFIA MANAUS'));
+        $this->assertSame('Bobs', $suggester->suggest('BOBS MANAUS', [])['name']);
 
         $rules = [
             'DROGARIA SOFIA' => ['name' => 'Farmácia', 'category_id' => 'cat-saude', 'tags' => []],
