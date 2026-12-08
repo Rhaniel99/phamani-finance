@@ -28,4 +28,27 @@ class RecurringTransactionController extends Controller
 
         return back();
     }
+
+    /**
+     * Lança agora a ocorrência prevista de uma data (e as anteriores ainda não lançadas),
+     * para editar o valor antes do dia. Entra pendente.
+     */
+    public function launch(Request $request, RecurringTransaction $recurring): RedirectResponse
+    {
+        abort_unless($recurring->user_id === (string) $request->user()?->getAuthIdentifier(), 404);
+
+        $data = $request->validate(['date' => ['required', 'date_format:Y-m-d']]);
+
+        $launched = $this->service->launchUntil($recurring, $data['date']);
+
+        if ($launched === null || $launched->date->toDateString() !== $data['date']) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => 'Essa data não é uma ocorrência prevista da recorrência.']);
+
+            return back();
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Ocorrência lançada. Agora você pode editar.']);
+
+        return back();
+    }
 }

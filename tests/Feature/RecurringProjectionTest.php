@@ -138,4 +138,40 @@ class RecurringProjectionTest extends TestCase
 
         $this->month('2027-01')->assertInertia(fn (Assert $page) => $page->has('projected', 1));
     }
+
+    public function test_launching_a_projection_creates_it_pending_to_edit(): void
+    {
+        $this->recurring($this->bank, '2026-12-05', 463.50);
+        $recurring = RecurringTransaction::query()->sole();
+
+        // Fevereiro: janeiro vem junto, na ordem.
+        $this->actingAs($this->user)
+            ->post(route('recurring.launch', $recurring), ['date' => '2027-02-05'])
+            ->assertRedirect();
+
+        $dates = \App\Models\Transaction::query()->orderBy('date')->get();
+        $this->assertSame(['2026-12-05', '2027-01-05', '2027-02-05'], $dates->map(fn ($t) => $t->date->toDateString())->all());
+        $this->assertNull($dates[2]->paid_at);
+        $this->assertSame('2027-03-05', $recurring->fresh()->next_run->toDateString());
+
+        // Já lançada: sai das previstas; a seguinte continua prevista.
+        $this->month('2027-02')->assertInertia(fn (Assert $page) => $page->has('projected', 0));
+        $this->month('2027-03')->assertInertia(fn (Assert $page) => $page->has('projected', 1));
+    }
+
+    public function test_launch_rejects_a_date_outside_the_series_and_other_users(): void
+    {
+        $this->recurring($this->bank, '2026-12-05');
+        $recurring = RecurringTransaction::query()->sole();
+
+        $this->actingAs($this->user)
+            ->post(route('recurring.launch', $recurring), ['date' => '2027-01-06'])
+            ->assertRedirect();
+        $this->assertSame(1, \App\Models\Transaction::query()->count());
+
+        $this->actingAs(User::factory()->create())
+            ->post(route('recurring.launch', $recurring), ['date' => '2027-01-05'])
+            ->assertNotFound();
+        $this->assertSame(1, \App\Models\Transaction::query()->count());
+    }
 }
