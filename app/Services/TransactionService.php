@@ -185,6 +185,16 @@ class TransactionService implements ITransactionService
             // Reembolsos já recebidos saem da conta junto com a compra.
             $this->reimbursements->revertFor($transaction);
             $this->repository->delete($transaction->id);
+
+            // Última ocorrência de uma recorrência excluída: a série acaba junto. Sem isso ela
+            // continuaria "viva", aparecendo como prevista e lançando de novo no próximo mês.
+            if ($transaction->recurring_id !== null
+                && ! Transaction::query()->where('recurring_id', $transaction->recurring_id)->exists()) {
+                $recurring = RecurringTransaction::query()->find($transaction->recurring_id);
+                if ($recurring !== null) {
+                    $this->recurringService->closeOrphan($recurring);
+                }
+            }
         });
     }
 

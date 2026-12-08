@@ -1143,6 +1143,8 @@ function ProjectedRow({ projected }: { projected: ProjectedTransaction }) {
                 <p className="truncate text-xs text-[#8B7355]">
                     {projected.category?.name ?? 'Sem categoria'}
                     {projected.account && ` · ${projected.account.name}`}
+                    {projected.paid_by && ` · Pago por ${projected.paid_by}`}
+                    {projected.shared && ' · dividida com você'}
                     {isCard &&
                         ` · compra em ${projected.date.slice(8, 10)}/${projected.date.slice(5, 7)}`}{' '}
                     <span className="ml-1 rounded-full bg-[#F5EFE6] px-1.5 py-0.5 text-[10px] font-bold text-[#8B7355] uppercase">

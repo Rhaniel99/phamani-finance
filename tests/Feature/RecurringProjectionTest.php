@@ -113,4 +113,29 @@ class RecurringProjectionTest extends TestCase
 
         $this->month('2027-01')->assertInertia(fn (Assert $page) => $page->has('projected', 0));
     }
+
+    public function test_deleting_the_only_occurrence_ends_the_series(): void
+    {
+        $this->recurring($this->bank, '2026-12-05');
+        $only = \App\Models\Transaction::query()->sole();
+
+        $this->actingAs($this->user)->delete(route('transactions.destroy', $only))->assertRedirect();
+
+        $this->month('2027-01')->assertInertia(fn (Assert $page) => $page->has('projected', 0));
+
+        // E não volta a lançar na próxima data.
+        $this->travelTo('2027-01-05 08:00:00');
+        app(IRecurringTransactionService::class)->generateAllDue();
+        $this->assertSame(0, \App\Models\Transaction::query()->count());
+    }
+
+    public function test_deleting_one_month_keeps_the_series(): void
+    {
+        $this->recurring($this->bank, '2026-11-05');
+        $november = \App\Models\Transaction::query()->whereDate('date', '2026-11-05')->sole();
+
+        $this->actingAs($this->user)->delete(route('transactions.destroy', $november))->assertRedirect();
+
+        $this->month('2027-01')->assertInertia(fn (Assert $page) => $page->has('projected', 1));
+    }
 }
