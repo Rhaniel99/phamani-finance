@@ -51,7 +51,7 @@ export function NotificationsBell() {
                 <button
                     type="button"
                     aria-label={`Notificações${badge ? ` (${badge})` : ''}`}
-                    className="relative flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#E8DCC4] bg-[#FBF7F1] text-[#6B4F3A] transition-colors hover:bg-[#E8DCC4]"
+                    className="relative flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#E8DCC4] bg-[#FBF7F1] text-[#6B4F3A] transition-colors hover:bg-[#E8DCC4] md:h-12 md:w-12"
                 >
                     <Bell className="h-5 w-5" />
                     {badge > 0 && (

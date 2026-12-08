@@ -1,4 +1,5 @@
 import { Head } from '@inertiajs/react';
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { AcertoPanel } from '@/components/phamani/dashboard/acerto-panel';
 import { DashboardContent } from '@/components/phamani/dashboard/dashboard-content';
@@ -47,7 +48,7 @@ export default function Dashboard({
         <>
             <Head title="Dashboard" />
 
-            <div className="p-6 md:p-8">
+            <div className="px-4 pt-4 pb-24 sm:p-6 md:p-8">
                 <DashboardHeader
                     title="Phamani"
                     subtitle="Gestão Financeira Pessoal"
@@ -80,6 +81,16 @@ export default function Dashboard({
                         />
                     }
                 />
+
+                {/* Celular/tablet: o botão grande da lateral fica lá embaixo; este fica sempre à mão. */}
+                <button
+                    type="button"
+                    onClick={() => setIsNewTransactionOpen(true)}
+                    className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex h-14 items-center gap-2 rounded-full bg-[#3D2817] px-5 font-semibold text-[#F5EFE6] shadow-[0_8px_24px_rgba(61,40,23,0.35)] transition-transform active:scale-95 lg:hidden"
+                >
+                    <Plus className="h-5 w-5" aria-hidden />
+                    Nova transação
+                </button>
 
                 <NewTransactionModal
                     isOpen={isNewTransactionOpen}

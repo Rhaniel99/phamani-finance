@@ -6,6 +6,11 @@ import { useEnums } from '@/hooks/use-enums';
 import { CATEGORY_ICON_MAP } from '@/lib/category/icons';
 import { cn } from '@/lib/utils';
 import type { Category, CategoryType } from '@/types/phamani';
+import {
+    FieldError,
+    FormErrors,
+    invalidClass,
+} from '@/components/phamani/form/field-error';
 
 interface CreateCategoryDrawerProps {
     isOpen: boolean;
@@ -57,7 +62,7 @@ function CategoryForm({
             onSubmit={submit}
             className="flex flex-1 flex-col overflow-y-auto"
         >
-            <div className="flex-1 space-y-6 p-6">
+            <div className="flex-1 space-y-6 p-4 sm:p-6">
                 <div className="space-y-2">
                     <Label htmlFor="category-name" className="ml-1">
                         Nome
@@ -67,13 +72,13 @@ function CategoryForm({
                         placeholder="Ex: Supermercado"
                         value={form.data.name}
                         onChange={(e) => form.setData('name', e.target.value)}
-                        className="w-full rounded-xl border-2 border-[#E8DCC4] bg-white px-4 py-3 transition-colors outline-none focus:border-[#3D2817]"
+                        aria-invalid={!!form.errors.name || undefined}
+                        className={cn(
+                            'w-full rounded-xl border-2 border-[#E8DCC4] bg-white px-4 py-3 transition-colors outline-none focus:border-[#3D2817]',
+                            invalidClass(form.errors.name),
+                        )}
                     />
-                    {form.errors.name && (
-                        <p className="ml-1 text-xs text-[#D4183D]">
-                            {form.errors.name}
-                        </p>
-                    )}
+                    <FieldError message={form.errors.name} />
                 </div>
 
                 <div className="space-y-2">
@@ -153,9 +158,10 @@ function CategoryForm({
                 </div>
             </div>
 
-            <div className="border-t border-[#E8DCC4] bg-[#FBF7F1] p-6">
+            <div className="space-y-3 border-t border-[#E8DCC4] bg-[#FBF7F1] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6">
+                <FormErrors errors={form.errors} shown={['name']} />
                 <button
-                    disabled={form.processing || !form.data.name}
+                    disabled={form.processing}
                     type="submit"
                     className="w-full rounded-xl bg-[#3D2817] py-4 text-lg font-bold text-[#F5EFE6] shadow-lg transition-colors hover:bg-[#2A1B0F] disabled:cursor-not-allowed disabled:opacity-50"
                 >

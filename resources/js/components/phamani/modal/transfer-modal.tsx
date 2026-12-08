@@ -12,6 +12,13 @@ import { formatCurrency, today } from '@/lib/format';
 import { store } from '@/routes/transfers';
 import { canMoveMoney, canTransfer } from '@/types/phamani';
 import type { Account } from '@/types/phamani';
+import {
+    FieldError,
+    FormErrors,
+    invalidClass,
+    scrollToFirstError,
+} from '@/components/phamani/form/field-error';
+import { cn } from '@/lib/utils';
 
 interface TransferModalProps {
     isOpen: boolean;
@@ -24,13 +31,7 @@ interface TransferModalProps {
 }
 
 const inputClass =
-    'w-full rounded-xl border-2 border-[#E8DCC4] bg-white px-3 py-2 text-[#3D2817] focus:border-[#6B4E3D] focus:outline-none';
-
-function Error({ message }: { message?: string }) {
-    return message ? (
-        <p className="mt-1 text-xs text-[#D4183D]">{message}</p>
-    ) : null;
-}
+    'w-full rounded-xl border-2 border-[#E8DCC4] bg-white px-3 py-2.5 text-base text-[#3D2817] focus:border-[#6B4E3D] focus:outline-none sm:text-sm';
 
 /**
  * Transferir entre contas suas. Sai de uma, entra na outra, na hora;
@@ -78,6 +79,21 @@ export function TransferModal({
     const amount = Number(form.data.amount.replace(',', '.')) || 0;
 
     function submit() {
+        form.clearErrors();
+        const local: Partial<Record<keyof typeof form.data, string>> = {};
+        if (amount <= 0) local.amount = 'Informe um valor maior que zero.';
+        if (!form.data.to_account_id) {
+            local.to_account_id = 'Escolha para qual conta vai.';
+        } else if (form.data.to_account_id === form.data.from_account_id) {
+            local.to_account_id = 'Escolha contas diferentes.';
+        }
+        if (Object.keys(local).length > 0) {
+            form.setError(local);
+            scrollToFirstError();
+
+            return;
+        }
+
         form.transform((data) => ({
             ...data,
             amount: Number(data.amount.replace(',', '.')),
@@ -85,6 +101,7 @@ export function TransferModal({
         form.post(store.url(), {
             preserveScroll: true,
             onSuccess: () => onClose(),
+            onError: () => scrollToFirstError(),
         });
     }
 
@@ -132,7 +149,13 @@ export function TransferModal({
                                         e.target.value,
                                     )
                                 }
-                                className={inputClass}
+                                aria-invalid={
+                                    !!form.errors.from_account_id || undefined
+                                }
+                                className={cn(
+                                    inputClass,
+                                    invalidClass(form.errors.from_account_id),
+                                )}
                             >
                                 {moneyAccounts.map((a) => (
                                     <option key={a.id} value={a.id}>
@@ -141,7 +164,7 @@ export function TransferModal({
                                     </option>
                                 ))}
                             </select>
-                            <Error message={form.errors.from_account_id} />
+                            <FieldError message={form.errors.from_account_id} />
                         </div>
 
                         <div className="flex justify-center">
@@ -172,7 +195,13 @@ export function TransferModal({
                                         e.target.value,
                                     )
                                 }
-                                className={inputClass}
+                                aria-invalid={
+                                    !!form.errors.to_account_id || undefined
+                                }
+                                className={cn(
+                                    inputClass,
+                                    invalidClass(form.errors.to_account_id),
+                                )}
                             >
                                 {moneyAccounts.map((a) => (
                                     <option
@@ -187,7 +216,7 @@ export function TransferModal({
                                     </option>
                                 ))}
                             </select>
-                            <Error message={form.errors.to_account_id} />
+                            <FieldError message={form.errors.to_account_id} />
                         </div>
 
                         <div className="grid grid-cols-2 gap-3">
@@ -212,9 +241,15 @@ export function TransferModal({
                                             ),
                                         )
                                     }
-                                    className={inputClass}
+                                    aria-invalid={
+                                        !!form.errors.amount || undefined
+                                    }
+                                    className={cn(
+                                        inputClass,
+                                        invalidClass(form.errors.amount),
+                                    )}
                                 />
-                                <Error message={form.errors.amount} />
+                                <FieldError message={form.errors.amount} />
                             </div>
                             <div>
                                 <label
@@ -231,9 +266,15 @@ export function TransferModal({
                                     onChange={(e) =>
                                         form.setData('date', e.target.value)
                                     }
-                                    className={inputClass}
+                                    aria-invalid={
+                                        !!form.errors.date || undefined
+                                    }
+                                    className={cn(
+                                        inputClass,
+                                        invalidClass(form.errors.date),
+                                    )}
                                 />
-                                <Error message={form.errors.date} />
+                                <FieldError message={form.errors.date} />
                             </div>
                         </div>
 
@@ -263,25 +304,29 @@ export function TransferModal({
                             </p>
                         )}
 
-                        <div className="flex justify-end gap-2 pt-2">
+                        <FormErrors
+                            errors={form.errors}
+                            shown={[
+                                'from_account_id',
+                                'to_account_id',
+                                'amount',
+                                'date',
+                            ]}
+                        />
+
+                        <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
                             <button
                                 type="button"
                                 onClick={onClose}
-                                className="rounded-xl px-4 py-2 text-sm font-semibold text-[#6B4E3D] hover:bg-[#E8DCC4]"
+                                className="rounded-xl px-4 py-3 text-sm font-semibold text-[#6B4E3D] hover:bg-[#E8DCC4] sm:py-2"
                             >
                                 Cancelar
                             </button>
                             <button
                                 type="button"
                                 onClick={submit}
-                                disabled={
-                                    form.processing ||
-                                    amount <= 0 ||
-                                    !form.data.to_account_id ||
-                                    form.data.to_account_id ===
-                                        form.data.from_account_id
-                                }
-                                className="rounded-xl bg-[#3D2817] px-4 py-2 text-sm font-bold text-[#F5EFE6] hover:bg-[#6B4E3D] disabled:opacity-40"
+                                disabled={form.processing}
+                                className="rounded-xl bg-[#3D2817] px-4 py-3 text-sm font-bold text-[#F5EFE6] hover:bg-[#6B4E3D] disabled:opacity-40 sm:py-2"
                             >
                                 Transferir{' '}
                                 {amount > 0 && formatCurrency(amount)}

@@ -8,6 +8,7 @@ import { formatCurrency } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { store as storeContact } from '@/routes/contacts';
 import type { Contact, SplitForm, SplitParticipantForm } from '@/types/phamani';
+import { FieldError } from '@/components/phamani/form/field-error';
 
 interface SplitSectionProps {
     split: SplitForm | null;
@@ -241,16 +242,8 @@ export function SplitSection({
                                 <Plus className="h-5 w-5" />
                             </button>
                         </div>
-                        {errors['split.participants'] && (
-                            <p className="mt-1 ml-1 text-xs text-[#D4183D]">
-                                {errors['split.participants']}
-                            </p>
-                        )}
-                        {errors.split && (
-                            <p className="mt-1 ml-1 text-xs text-[#D4183D]">
-                                {errors.split}
-                            </p>
-                        )}
+                        <FieldError message={errors['split.participants']} />
+                        <FieldError message={errors.split} />
                     </div>
 
                     {!includeMe && (
@@ -406,11 +399,11 @@ export function SplitSection({
                                             sua parte entra como despesa.
                                         </p>
                                     )}
-                                    {errors['split.paid_by_contact_id'] && (
-                                        <p className="mt-1 ml-1 text-xs text-[#D4183D]">
-                                            {errors['split.paid_by_contact_id']}
-                                        </p>
-                                    )}
+                                    <FieldError
+                                        message={
+                                            errors['split.paid_by_contact_id']
+                                        }
+                                    />
                                 </div>
                             )}
 

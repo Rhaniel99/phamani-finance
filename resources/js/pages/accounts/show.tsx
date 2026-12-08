@@ -137,7 +137,7 @@ export default function AccountStatementPage({
         <>
             <Head title={`Extrato · ${account.name}`} />
 
-            <div className="mx-auto max-w-4xl p-6 md:p-8">
+            <div className="mx-auto max-w-4xl px-4 pt-4 pb-24 sm:p-6 md:p-8">
                 <DashboardHeader
                     title={account.name}
                     subtitle={`${ACCOUNT_TYPE_LABELS[account.type]} · saldo hoje ${formatCurrency(statement.current_balance)}`}
@@ -146,14 +146,12 @@ export default function AccountStatementPage({
                         fullAccount && (
                             <Button
                                 variant="secondary"
-                                className="h-12"
+                                className="h-11 w-full whitespace-nowrap sm:w-auto md:h-12"
                                 onClick={() => setEditing(true)}
                                 title="Corrigir o saldo ou editar a conta"
                             >
-                                <SlidersHorizontal className="h-5 w-5 md:mr-2" />
-                                <span className="hidden md:inline">
-                                    Corrigir saldo
-                                </span>
+                                <SlidersHorizontal className="mr-2 h-4 w-4 md:h-5 md:w-5" />
+                                Corrigir saldo
                             </Button>
                         )
                     }

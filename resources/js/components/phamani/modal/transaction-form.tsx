@@ -1,11 +1,16 @@
 import type { InertiaFormProps } from '@inertiajs/react';
 import { Layers, Repeat } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Form } from '@/components/form';
 import { AccountDropdown } from '@/components/phamani/dropdown/account-dropdown';
 import { CategoryDropdown } from '@/components/phamani/dropdown/category-dropdown';
 import { TagInput } from '@/components/phamani/tag-input';
+import {
+    FieldError,
+    FormErrors,
+    invalidClass,
+} from '@/components/phamani/form/field-error';
 import { SplitSection } from '@/components/phamani/modal/split-section';
 import { ToggleField } from '@/components/toggle-field';
 import { useEnums } from '@/hooks/use-enums';
@@ -33,13 +38,18 @@ interface TransactionFormProps {
 
 const inputClass =
     'w-full rounded-xl border-2 border-[#E8DCC4] bg-white px-4 py-3 text-[#3D2817] focus:border-[#6B4E3D] focus:outline-none';
-const labelClass = 'mb-2 ml-1 block font-serif text-sm text-[#6B4E3D]';
+const WATCHED = [
+    'amount',
+    'description',
+    'category_id',
+    'account_id',
+    'date',
+    'installments_count',
+    'installment_start',
+    'destination_account_id',
+] as const satisfies ReadonlyArray<keyof TransactionFormData>;
 
-function FieldError({ message }: { message?: string }) {
-    return message ? (
-        <p className="mt-1 ml-1 text-xs text-[#D4183D]">{message}</p>
-    ) : null;
-}
+const labelClass = 'mb-2 ml-1 block font-serif text-sm text-[#6B4E3D]';
 
 export function TransactionForm({
     form,
@@ -130,6 +140,15 @@ export function TransactionForm({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [data.type]);
 
+    // Corrigiu o campo: some o erro dele (sem esperar o próximo envio).
+    const previous = useRef(data);
+    useEffect(() => {
+        const changed = WATCHED.filter((k) => previous.current[k] !== data[k]);
+        previous.current = data;
+        if (changed.length > 0) form.clearErrors(...changed);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [data]);
+
     // Pré-seleciona a primeira conta disponível.
     useEffect(() => {
         if (!data.account_id && accounts.length > 0) {
@@ -141,9 +160,9 @@ export function TransactionForm({
     return (
         <Form
             onSubmit={onSubmit}
-            className="w-full overflow-y-auto bg-[#F5EFE6] p-8 md:w-[58%] md:p-12"
+            className="w-full flex-1 overflow-y-auto bg-[#F5EFE6] px-5 pt-6 pb-8 md:w-[58%] md:flex-none md:p-12"
         >
-            <h2 className="mb-8 text-2xl font-bold text-[#3D2817]">
+            <h2 className="mb-6 pr-10 text-2xl font-bold text-[#3D2817] md:mb-8">
                 {isEditing ? 'Editar Transação' : 'Nova Transação'}
             </h2>
 
@@ -208,7 +227,11 @@ export function TransactionForm({
                                 }
                             }}
                             placeholder="0,00"
-                            className="w-full rounded-xl border-2 border-[#E8DCC4] bg-white py-4 pr-4 pl-12 text-2xl font-bold text-[#3D2817] placeholder:text-[#D4C5A9] focus:border-[#6B4E3D] focus:outline-none"
+                            aria-invalid={!!errors.amount || undefined}
+                            className={cn(
+                                'w-full rounded-xl border-2 border-[#E8DCC4] bg-white py-4 pr-4 pl-12 text-2xl font-bold text-[#3D2817] placeholder:text-[#D4C5A9] focus:border-[#6B4E3D] focus:outline-none',
+                                invalidClass(errors.amount),
+                            )}
                         />
                     </div>
                     {canEnterMine && (
@@ -253,7 +276,11 @@ export function TransactionForm({
                         value={data.description}
                         onChange={(e) => setData('description', e.target.value)}
                         placeholder="Ex: Compras do mês"
-                        className={inputClass}
+                        aria-invalid={!!errors.description || undefined}
+                        className={cn(
+                            inputClass,
+                            invalidClass(errors.description),
+                        )}
                     />
                     <FieldError message={errors.description} />
                 </div>
@@ -275,7 +302,9 @@ export function TransactionForm({
                 <div
                     className={cn(
                         'grid gap-4',
-                        paidByOther ? 'grid-cols-1' : 'grid-cols-2',
+                        paidByOther
+                            ? 'grid-cols-1'
+                            : 'grid-cols-1 sm:grid-cols-2',
                     )}
                 >
                     <div>
@@ -284,6 +313,7 @@ export function TransactionForm({
                             value={selectedCategory}
                             categories={filteredCategories}
                             onChange={(c) => setData('category_id', c.id)}
+                            invalid={!!errors.category_id}
                             onCreate={onCreateCategory}
                             onEdit={onEditCategory}
                         />
@@ -296,6 +326,7 @@ export function TransactionForm({
                                 value={selectedAccount}
                                 accounts={accounts}
                                 onChange={(a) => setData('account_id', a.id)}
+                                invalid={!!errors.account_id}
                                 onCreate={onCreateAccount}
                                 onEdit={onEditAccount}
                             />
@@ -350,7 +381,8 @@ export function TransactionForm({
                         type="date"
                         value={data.date}
                         onChange={(e) => setData('date', e.target.value)}
-                        className={inputClass}
+                        aria-invalid={!!errors.date || undefined}
+                        className={cn(inputClass, invalidClass(errors.date))}
                     />
                     <FieldError message={errors.date} />
                 </div>
@@ -440,7 +472,7 @@ export function TransactionForm({
                                     <FieldError message={errors.amount_mode} />
                                 </div>
 
-                                <div className="grid grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 gap-4 min-[380px]:grid-cols-2">
                                     <div>
                                         <label
                                             htmlFor="installments_count"
@@ -553,10 +585,35 @@ export function TransactionForm({
 
                 <TransactionSummary data={data} />
 
+                <FormErrors
+                    errors={errors as Record<string, string>}
+                    shown={[
+                        'amount',
+                        'description',
+                        'tags',
+                        'tags.*',
+                        'category_id',
+                        'account_id',
+                        'destination_account_id',
+                        'date',
+                        'amount_mode',
+                        'installments_count',
+                        'installment_start',
+                        'frequency',
+                        ...(data.type === 'expense'
+                            ? [
+                                  'split.participants',
+                                  'split',
+                                  'split.paid_by_contact_id',
+                              ]
+                            : []),
+                    ]}
+                />
+
                 <button
                     type="submit"
                     disabled={processing}
-                    className="mt-8 w-full rounded-xl bg-[#3D2817] py-4 text-lg font-medium text-[#F5EFE6] shadow-lg transition-colors hover:bg-[#543924] disabled:opacity-50"
+                    className="mt-2 w-full rounded-xl bg-[#3D2817] py-4 text-lg font-medium text-[#F5EFE6] shadow-lg transition-colors hover:bg-[#543924] disabled:opacity-50 md:mt-8"
                 >
                     {processing
                         ? 'Salvando...'

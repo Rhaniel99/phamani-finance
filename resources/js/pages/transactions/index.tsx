@@ -6,6 +6,7 @@ import {
     ChevronLeft,
     ChevronRight,
     CreditCard,
+    Inbox,
     Plus,
     Search,
     X,
@@ -240,6 +241,8 @@ export default function TransactionsIndex({
     const [editing, setEditing] = useState<Transaction | null>(null);
     const [search, setSearch] = useState(filters.search ?? '');
     const [loadingMore, setLoadingMore] = useState(false);
+    // Trocando mês/filtro: a lista atual fica esmaecida até chegar a nova.
+    const [loadingList, setLoadingList] = useState(false);
     const [launching, setLaunching] = useState<string | null>(null);
 
     /**
@@ -300,6 +303,8 @@ export default function TransactionsIndex({
             preserveState: true,
             preserveScroll: true,
             replace: true,
+            onStart: () => setLoadingList(true),
+            onFinish: () => setLoadingList(false),
             // Transferências também dependem do mês e dos filtros.
             only: [
                 'transactions',
@@ -371,41 +376,37 @@ export default function TransactionsIndex({
         <>
             <Head title="Transações" />
 
-            <div className="mx-auto max-w-5xl p-6 md:p-8">
+            <div className="mx-auto max-w-5xl px-4 pt-4 pb-24 sm:p-6 md:p-8">
                 <DashboardHeader
                     title="Transações"
                     subtitle={isAll ? 'Todo o período' : 'Mês a mês'}
                     onBack={() => router.visit(dashboard.url())}
                     actions={
-                        <div className="flex gap-2">
+                        <div className="flex w-full gap-2 sm:w-auto">
                             <Button
                                 variant="secondary"
                                 onClick={() => setIsTransferOpen(true)}
-                                className="h-12"
+                                className="h-11 flex-1 px-3 sm:flex-none md:h-12 md:px-6"
                                 title="Transferir entre contas"
                             >
-                                <ArrowLeftRight className="h-5 w-5 md:mr-2" />
-                                <span className="hidden md:inline">
-                                    Transferir
-                                </span>
+                                <ArrowLeftRight className="mr-2 h-4 w-4 md:h-5 md:w-5" />
+                                Transferir
                             </Button>
                             <Button
                                 variant="primary"
                                 onClick={() => setIsNewTransactionOpen(true)}
-                                className="h-12"
+                                className="h-11 flex-1 px-3 sm:flex-none md:h-12 md:px-6"
                             >
-                                <Plus className="h-5 w-5 md:mr-2" />
-                                <span className="hidden md:inline">
-                                    Nova Transação
-                                </span>
+                                <Plus className="mr-2 h-4 w-4 md:h-5 md:w-5" />
+                                Nova transação
                             </Button>
                         </div>
                     }
                 />
 
                 {/* Mês */}
-                <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 md:mb-6">
+                    <div className="flex w-full items-center gap-2 sm:w-auto">
                         <button
                             type="button"
                             onClick={() =>
@@ -417,11 +418,11 @@ export default function TransactionsIndex({
                                 )
                             }
                             aria-label="Mês anterior"
-                            className="rounded-xl border border-[#E8DCC4] bg-white p-2 text-[#6B4E3D] hover:bg-[#FBF7F1]"
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E8DCC4] bg-white text-[#6B4E3D] hover:bg-[#FBF7F1]"
                         >
                             <ChevronLeft className="h-5 w-5" />
                         </button>
-                        <h2 className="min-w-48 text-center text-xl font-bold text-[#3D2817] capitalize">
+                        <h2 className="min-w-0 flex-1 truncate text-center text-lg font-bold text-[#3D2817] capitalize sm:min-w-48 sm:flex-none sm:text-xl">
                             {isAll ? 'Todo o período' : formatMonth(month)}
                         </h2>
                         <button
@@ -435,7 +436,7 @@ export default function TransactionsIndex({
                                 )
                             }
                             aria-label="Próximo mês"
-                            className="rounded-xl border border-[#E8DCC4] bg-white p-2 text-[#6B4E3D] hover:bg-[#FBF7F1]"
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E8DCC4] bg-white text-[#6B4E3D] hover:bg-[#FBF7F1]"
                         >
                             <ChevronRight className="h-5 w-5" />
                         </button>
@@ -443,19 +444,19 @@ export default function TransactionsIndex({
                             <button
                                 type="button"
                                 onClick={() => goToMonth(currentMonth())}
-                                className="ml-1 rounded-xl px-3 py-2 text-sm font-medium text-[#6B4F3A] hover:bg-[#E8DCC4]"
+                                className="ml-1 shrink-0 rounded-xl px-2 py-2.5 text-sm font-medium whitespace-nowrap text-[#6B4F3A] hover:bg-[#E8DCC4] sm:px-3"
                             >
                                 Este mês
                             </button>
                         )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex w-full items-center gap-2 sm:w-auto">
                         {!isAll && (
                             <div
                                 role="group"
                                 aria-label="Ver o mês"
-                                className="flex rounded-2xl border border-[#E8DCC4] bg-white p-1 text-sm"
+                                className="flex flex-1 rounded-2xl border border-[#E8DCC4] bg-white p-1 text-sm sm:flex-none"
                             >
                                 {(
                                     [
@@ -485,7 +486,7 @@ export default function TransactionsIndex({
                                                 })
                                             }
                                             className={cn(
-                                                'rounded-xl px-3 py-1.5 font-medium transition-colors',
+                                                'flex-1 rounded-xl px-3 py-2 font-medium whitespace-nowrap transition-colors sm:flex-none sm:py-1.5',
                                                 active
                                                     ? 'bg-[#3D2817] text-[#F5EFE6]'
                                                     : 'text-[#6B4E3D] hover:bg-[#FBF7F1]',
@@ -507,14 +508,18 @@ export default function TransactionsIndex({
                                 })
                             }
                             aria-pressed={isAll}
+                            title="Todo o período"
                             className={cn(
-                                'rounded-2xl border px-4 py-2 text-sm font-medium transition-colors',
+                                'shrink-0 rounded-2xl border px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors sm:px-4 sm:py-2',
                                 isAll
                                     ? 'border-[#3D2817] bg-[#3D2817] text-[#F5EFE6]'
                                     : 'border-[#E8DCC4] bg-white text-[#3D2817] hover:bg-[#FBF7F1]',
                             )}
                         >
-                            Todo o período
+                            <span className="sm:hidden">Tudo</span>
+                            <span className="hidden sm:inline">
+                                Todo o período
+                            </span>
                         </button>
                     </div>
                 </div>
@@ -563,7 +568,7 @@ export default function TransactionsIndex({
                             <button
                                 type="button"
                                 onClick={() => applyFilter('status', 'overdue')}
-                                className="text-left"
+                                className="col-span-2 text-left md:col-span-1"
                             >
                                 <SummaryCard
                                     label={`Atrasadas (${summary.overdue_count})`}
@@ -577,7 +582,7 @@ export default function TransactionsIndex({
                 )}
 
                 {/* Busca e filtros */}
-                <div className="sticky top-0 z-10 -mx-6 mb-4 space-y-3 bg-[#F5EFE6]/95 px-6 py-3 backdrop-blur-sm md:-mx-8 md:px-8">
+                <div className="sticky top-0 z-10 -mx-4 mb-4 space-y-3 bg-[#F5EFE6]/95 px-4 py-3 backdrop-blur-sm sm:-mx-6 sm:px-6 md:-mx-8 md:px-8">
                     <div className="relative">
                         <Search className="absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[#8B7355]" />
                         <label htmlFor="tx-search" className="sr-only">
@@ -588,7 +593,7 @@ export default function TransactionsIndex({
                             type="search"
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Buscar por descrição (ex.: Uber, Caixa…)"
+                            placeholder="Buscar: Uber, Caixa, mercado…"
                             className="w-full rounded-2xl border-2 border-[#E8DCC4] bg-white py-3 pr-4 pl-11 text-[#3D2817] placeholder:text-[#B8A48A] focus:border-[#6B4E3D] focus:outline-none"
                         />
                     </div>
@@ -716,16 +721,62 @@ export default function TransactionsIndex({
                 </div>
 
                 {/* Lista agrupada por dia */}
-                {groups.length === 0 ? (
-                    <p className="rounded-3xl border border-dashed border-[#D4C5A9] p-12 text-center text-[#8B7355]">
-                        {hasFilters
-                            ? 'Nenhuma transação com esses filtros.'
-                            : isAll
-                              ? 'Nenhuma transação ainda.'
-                              : 'Nenhuma transação neste mês.'}
-                    </p>
+                {loadingList && groups.length === 0 ? (
+                    <ListSkeleton />
+                ) : groups.length === 0 ? (
+                    <div className="flex flex-col items-center gap-3 rounded-3xl border border-dashed border-[#D4C5A9] px-6 py-12 text-center">
+                        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E8DCC4] text-[#6B4E3D]">
+                            {hasFilters ? (
+                                <Search className="h-6 w-6" aria-hidden />
+                            ) : (
+                                <Inbox className="h-6 w-6" aria-hidden />
+                            )}
+                        </span>
+                        <p className="font-semibold text-[#3D2817]">
+                            {hasFilters
+                                ? 'Nenhuma transação com esses filtros.'
+                                : isAll
+                                  ? 'Nenhuma transação ainda.'
+                                  : 'Nenhuma transação neste mês.'}
+                        </p>
+                        <p className="max-w-xs text-sm text-[#8B7355]">
+                            {hasFilters
+                                ? 'Tente outro filtro ou limpe a busca.'
+                                : 'Lance uma despesa ou receita para começar.'}
+                        </p>
+                        {hasFilters ? (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setSearch('');
+                                    visit({
+                                        month: filters.month,
+                                        all: filters.all,
+                                    });
+                                }}
+                                className="mt-1 rounded-xl border-2 border-[#D4C5A9] px-4 py-2.5 text-sm font-semibold text-[#6B4E3D] hover:bg-[#FBF7F1]"
+                            >
+                                Limpar filtros
+                            </button>
+                        ) : (
+                            <button
+                                type="button"
+                                onClick={() => setIsNewTransactionOpen(true)}
+                                className="mt-1 inline-flex items-center gap-2 rounded-xl bg-[#3D2817] px-4 py-2.5 text-sm font-semibold text-[#F5EFE6] hover:bg-[#543924]"
+                            >
+                                <Plus className="h-4 w-4" aria-hidden />
+                                Nova transação
+                            </button>
+                        )}
+                    </div>
                 ) : (
-                    <div className="space-y-6">
+                    <div
+                        aria-busy={loadingList}
+                        className={cn(
+                            'space-y-6 transition-opacity',
+                            loadingList && 'pointer-events-none opacity-50',
+                        )}
+                    >
                         {groups.map((group) => (
                             <section key={group.date}>
                                 <div className="mb-2 flex items-baseline justify-between px-2">
@@ -858,22 +909,24 @@ function TransferRow({ transfer }: { transfer: Transfer }) {
     const [confirming, setConfirming] = useState(false);
 
     return (
-        <li className="flex items-center gap-3 px-4 py-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#E8DCC4] text-[#6B4E3D]">
+        <li className="flex min-h-16 items-center gap-3 px-4 py-3 md:gap-4 md:px-6">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8DCC4] text-[#6B4E3D]">
                 <ArrowLeftRight className="h-5 w-5" />
             </span>
             <div className="min-w-0 flex-1">
-                <p className="truncate font-bold text-[#3D2817]">
-                    {transfer.description ?? 'Transferência'}
-                </p>
-                <p className="truncate text-xs text-[#8B7355]">
+                <div className="flex items-baseline justify-between gap-3">
+                    <p className="line-clamp-2 min-w-0 font-bold break-words text-[#3D2817] md:line-clamp-1">
+                        {transfer.description ?? 'Transferência'}
+                    </p>
+                    <span className="shrink-0 text-sm font-bold whitespace-nowrap text-[#6B4E3D] tabular-nums">
+                        {formatCurrency(Number(transfer.amount))}
+                    </span>
+                </div>
+                <p className="mt-1 truncate text-xs text-[#8B7355]">
                     {transfer.from_account?.name ?? '—'} →{' '}
                     {transfer.to_account?.name ?? '—'}
                 </p>
             </div>
-            <span className="font-bold text-[#6B4E3D]">
-                {formatCurrency(Number(transfer.amount))}
-            </span>
             {confirming ? (
                 <span className="flex gap-1">
                     <button
@@ -883,14 +936,14 @@ function TransferRow({ transfer }: { transfer: Transfer }) {
                                 preserveScroll: true,
                             })
                         }
-                        className="rounded-lg bg-[#A65D57] px-2 py-1 text-xs font-bold text-white"
+                        className="rounded-lg bg-[#A65D57] px-3 py-2 text-xs font-bold text-white"
                     >
                         Desfazer
                     </button>
                     <button
                         type="button"
                         onClick={() => setConfirming(false)}
-                        className="rounded-lg px-2 py-1 text-xs text-[#8B7355] hover:bg-[#F5EFE6]"
+                        className="rounded-lg px-3 py-2 text-xs text-[#8B7355] hover:bg-[#F5EFE6]"
                     >
                         Não
                     </button>
@@ -899,7 +952,7 @@ function TransferRow({ transfer }: { transfer: Transfer }) {
                 <button
                     type="button"
                     onClick={() => setConfirming(true)}
-                    className="rounded-lg p-1 text-[#8B7355] hover:bg-[#F5EFE6]"
+                    className="-mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#8B7355] hover:bg-[#F5EFE6]"
                     aria-label="Desfazer transferência"
                     title="Desfazer"
                 >
@@ -935,16 +988,21 @@ function InvoiceBlock({
                 type="button"
                 onClick={() => setOpen((v) => !v)}
                 aria-expanded={open}
-                className="flex w-full items-center gap-4 px-6 py-4 text-left transition-colors hover:bg-[#FBF7F1]"
+                className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[#FBF7F1] md:gap-4 md:px-6 md:py-4"
             >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#3D2817] text-[#F5EFE6]">
                     <CreditCard className="h-5 w-5" />
                 </span>
                 <span className="min-w-0 flex-1">
-                    <span className="block truncate font-bold text-[#3D2817]">
-                        {label}
+                    <span className="flex items-baseline justify-between gap-3">
+                        <span className="line-clamp-2 min-w-0 font-bold break-words text-[#3D2817] md:line-clamp-1">
+                            {label}
+                        </span>
+                        <span className="shrink-0 text-sm font-bold whitespace-nowrap text-[#3D2817] tabular-nums">
+                            - {formatCurrency(total)}
+                        </span>
                     </span>
-                    <span className="text-xs text-[#8B7355]">
+                    <span className="mt-1 block text-xs text-[#8B7355]">
                         {items.length}{' '}
                         {items.length === 1 ? 'compra' : 'compras'} ·{' '}
                         {(items[0].invoice ?? items[0].mirrored_from?.invoice)
@@ -953,9 +1011,6 @@ function InvoiceBlock({
                             : 'vence neste dia'}{' '}
                         · {open ? 'esconder' : 'ver compras'}
                     </span>
-                </span>
-                <span className="text-sm font-bold text-[#3D2817]">
-                    - {formatCurrency(total)}
                 </span>
                 <ChevronDown
                     className={cn(
@@ -1023,7 +1078,7 @@ function TransactionRow({
                 type="button"
                 onClick={onClick}
                 className={cn(
-                    'flex min-w-0 flex-1 items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-[#F5EFE6] md:px-6',
+                    'flex min-h-16 min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[#F5EFE6] md:gap-4 md:px-6',
                     scheduled &&
                         status !== 'overdue' &&
                         'opacity-60 hover:opacity-100',
@@ -1036,10 +1091,22 @@ function TransactionRow({
                 />
 
                 <div className="min-w-0 flex-1">
-                    <p className="truncate font-bold text-[#3D2817]">
-                        {cleanName(t.name)}
-                    </p>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-[#8B7355]">
+                    <div className="flex items-baseline justify-between gap-3">
+                        <p className="line-clamp-2 min-w-0 font-bold break-words text-[#3D2817] md:line-clamp-1">
+                            {cleanName(t.name)}
+                        </p>
+                        <span
+                            className={cn(
+                                'shrink-0 text-sm font-bold whitespace-nowrap tabular-nums',
+                                isIncome ? 'text-[#1F5428]' : 'text-[#3D2817]',
+                                status === 'overdue' && 'text-[#A65D57]',
+                            )}
+                        >
+                            {isIncome ? '+' : '-'}{' '}
+                            {formatCurrency(displayAmount(t))}
+                        </span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-1 gap-y-1 text-xs text-[#8B7355]">
                         <span>{t.category?.name}</span>
                         {where && (
                             <>
@@ -1084,16 +1151,6 @@ function TransactionRow({
                         )}
                     </div>
                 </div>
-
-                <span
-                    className={cn(
-                        'shrink-0 text-sm font-bold whitespace-nowrap',
-                        isIncome ? 'text-[#1F5428]' : 'text-[#3D2817]',
-                        status === 'overdue' && 'text-[#A65D57]',
-                    )}
-                >
-                    {isIncome ? '+' : '-'} {formatCurrency(displayAmount(t))}
-                </span>
             </button>
 
             {canPay && (
@@ -1106,7 +1163,7 @@ function TransactionRow({
                         isIncome ? 'Marcar como recebida' : 'Marcar como paga'
                     }
                     className={cn(
-                        'mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 transition-colors disabled:opacity-50 md:mr-4',
+                        'mr-3 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 transition-colors disabled:opacity-50 md:mr-4',
                         status === 'overdue'
                             ? 'border-[#A65D57] text-[#A65D57] hover:bg-[#A65D57] hover:text-white'
                             : 'border-[#D4C5A9] text-[#8B7355] hover:border-[#1F5428] hover:bg-[#1F5428] hover:text-white',
@@ -1188,7 +1245,7 @@ function ProjectedRow({
                         : 'Dividida com você: só quem criou pode alterar'
                 }
                 className={cn(
-                    'flex w-full items-center gap-4 px-4 py-3 text-left opacity-70 md:px-6',
+                    'flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left opacity-70 md:gap-4 md:px-6',
                     editable
                         ? 'cursor-pointer hover:bg-[#FBF7F1] hover:opacity-100'
                         : 'cursor-default',
@@ -1201,10 +1258,23 @@ function ProjectedRow({
                     iconClassName="h-5 w-5"
                 />
                 <div className="min-w-0 flex-1">
-                    <p className="truncate font-bold text-[#3D2817]">
-                        {projected.name}
-                    </p>
-                    <p className="truncate text-xs text-[#8B7355]">
+                    <div className="flex items-baseline justify-between gap-3">
+                        <p className="line-clamp-2 min-w-0 font-bold break-words text-[#3D2817] md:line-clamp-1">
+                            {projected.name}
+                        </p>
+                        <span
+                            className={cn(
+                                'shrink-0 text-sm font-bold whitespace-nowrap tabular-nums',
+                                projected.type === 'income'
+                                    ? 'text-[#1F5428]'
+                                    : 'text-[#3D2817]',
+                            )}
+                        >
+                            {projected.type === 'income' ? '+ ' : '- '}
+                            {formatCurrency(projected.amount)}
+                        </span>
+                    </div>
+                    <p className="mt-1 text-xs text-[#8B7355]">
                         {projected.category?.name ?? 'Sem categoria'}
                         {projected.account && ` · ${projected.account.name}`}
                         {projected.paid_by &&
@@ -1217,19 +1287,33 @@ function ProjectedRow({
                         </span>
                     </p>
                 </div>
-                <span
-                    className={cn(
-                        'shrink-0 font-bold',
-                        projected.type === 'income'
-                            ? 'text-[#1F5428]'
-                            : 'text-[#3D2817]',
-                    )}
-                >
-                    {projected.type === 'income' ? '+ ' : '- '}
-                    {formatCurrency(projected.amount)}
-                </span>
             </button>
         </li>
+    );
+}
+
+/** Lista carregando (primeira vez num mês/filtro sem nada na tela). */
+function ListSkeleton() {
+    return (
+        <div
+            aria-busy="true"
+            aria-label="Carregando transações"
+            className="space-y-3"
+        >
+            {[0, 1, 2, 3].map((i) => (
+                <div
+                    key={i}
+                    className="flex animate-pulse items-center gap-3 rounded-2xl border border-[#E8DCC4] bg-white px-4 py-4"
+                >
+                    <span className="h-10 w-10 shrink-0 rounded-xl bg-[#EFE6D6]" />
+                    <span className="flex-1 space-y-2">
+                        <span className="block h-3 w-2/3 rounded bg-[#EFE6D6]" />
+                        <span className="block h-2.5 w-1/3 rounded bg-[#F3ECE0]" />
+                    </span>
+                    <span className="h-3 w-16 rounded bg-[#EFE6D6]" />
+                </div>
+            ))}
+        </div>
     );
 }
 

@@ -46,13 +46,13 @@ export function DrawerShell({
                             stiffness: 200,
                         }}
                         className={cn(
-                            'fixed top-0 z-[90] flex h-full w-full max-w-[400px] flex-col bg-[#F5EFE6] shadow-2xl',
+                            'fixed top-0 z-[90] flex h-[100dvh] w-full flex-col bg-[#F5EFE6] shadow-2xl sm:max-w-[400px]',
                             side === 'right'
                                 ? 'right-0 border-l-2 border-[#E8DCC4]'
                                 : 'left-0 border-r border-[#E8DCC4]',
                         )}
                     >
-                        <div className="flex items-center justify-between border-b border-[#E8DCC4] p-6">
+                        <div className="flex items-center justify-between border-b border-[#E8DCC4] px-4 py-3 sm:p-6">
                             <h2 className="text-xl font-bold text-[#3D2817]">
                                 {title}
                             </h2>
@@ -60,7 +60,7 @@ export function DrawerShell({
                                 type="button"
                                 onClick={onClose}
                                 aria-label="Fechar"
-                                className="rounded-xl p-2 text-[#6B4E3D] transition-colors hover:bg-[#E8DCC4] hover:text-[#3D2817]"
+                                className="flex h-11 w-11 items-center justify-center rounded-xl text-[#6B4E3D] transition-colors hover:bg-[#E8DCC4] hover:text-[#3D2817]"
                             >
                                 <X className="h-6 w-6" />
                             </button>

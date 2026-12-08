@@ -56,7 +56,7 @@ export function CashFlowChart({ data }: { data: CashFlowPoint[] }) {
     if (!data.length) return null;
 
     return (
-        <ResponsiveContainer width="100%" height={288}>
+        <ResponsiveContainer width="100%" height="100%">
             <AreaChart
                 data={data}
                 margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
@@ -155,7 +155,7 @@ export function CategoryPieChart({ data }: { data: CategoryPiePoint[] }) {
     }
 
     return (
-        <ResponsiveContainer width="100%" height={288}>
+        <ResponsiveContainer width="100%" height="100%">
             <PieChart>
                 <Pie
                     data={data}
@@ -175,7 +175,6 @@ export function CategoryPieChart({ data }: { data: CategoryPiePoint[] }) {
                 <Tooltip content={(props) => <CustomTooltip {...props} />} />
                 <Legend
                     verticalAlign="bottom"
-                    height={36}
                     iconType="circle"
                     formatter={(value) => (
                         <span className="ml-1 text-xs font-medium text-[#6B4F3A]">

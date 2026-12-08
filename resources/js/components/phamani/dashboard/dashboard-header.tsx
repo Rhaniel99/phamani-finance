@@ -15,6 +15,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/hooks/use-auth';
+import { cn } from '@/lib/utils';
 import { inbox } from '@/routes';
 
 interface DashboardHeaderProps {
@@ -35,36 +36,48 @@ export function DashboardHeader({
     const [tagsOpen, setTagsOpen] = useState(false);
 
     return (
-        <header className="mb-10 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
+        <header className="mb-6 flex flex-wrap items-center justify-between gap-x-2 gap-y-3 md:mb-10 md:gap-4">
+            <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-4">
                 {onBack && (
                     <button
                         type="button"
                         onClick={onBack}
                         aria-label="Voltar"
-                        className="-ml-2 rounded-xl border-2 border-transparent p-2 text-[#6B4F3A] transition-colors hover:border-[#E8DCC4] hover:bg-[#E8DCC4]"
+                        className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-transparent text-[#6B4F3A] transition-colors hover:border-[#E8DCC4] hover:bg-[#E8DCC4]"
                     >
                         <ArrowLeft className="h-6 w-6" />
                     </button>
                 )}
 
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#6B4F3A] text-[#F5EFE6] shadow-lg">
-                    <Wallet className="h-6 w-6" />
+                <div
+                    className={cn(
+                        'h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#6B4F3A] text-[#F5EFE6] shadow-lg md:h-12 md:w-12',
+                        onBack ? 'hidden sm:flex' : 'flex',
+                    )}
+                >
+                    <Wallet className="h-5 w-5 md:h-6 md:w-6" />
                 </div>
 
-                <div>
-                    <h1 className="text-2xl font-bold text-[#3D2817]">
+                <div className="min-w-0">
+                    <h1 className="truncate text-xl font-bold text-[#3D2817] md:text-2xl">
                         {title}
                     </h1>
                     {subtitle && (
-                        <p className="text-sm text-[#8B7355]">{subtitle}</p>
+                        <p className="truncate text-xs text-[#8B7355] md:text-sm">
+                            {subtitle}
+                        </p>
                     )}
                 </div>
             </div>
 
-            <div className="flex items-center gap-4">
-                {actions}
+            {/* Celular: as ações descem para uma linha própria, com rótulo e área de toque maior. */}
+            {actions && (
+                <div className="order-last w-full sm:order-none sm:w-auto">
+                    {actions}
+                </div>
+            )}
 
+            <div className="flex shrink-0 items-center gap-2 md:gap-4">
                 <NotificationsBell />
 
                 <DropdownMenu>
@@ -74,7 +87,7 @@ export function DashboardHeader({
                             aria-label="Menu do usuário"
                             className="rounded-full"
                         >
-                            <Avatar className="h-12 w-12 border-2 border-[#E8DCC4]">
+                            <Avatar className="h-10 w-10 border-2 border-[#E8DCC4] md:h-12 md:w-12">
                                 <AvatarImage
                                     src={avatarUrl ?? undefined}
                                     alt={name ?? ''}

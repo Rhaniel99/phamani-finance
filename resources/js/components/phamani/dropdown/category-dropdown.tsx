@@ -2,6 +2,7 @@ import { Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { CategoryIcon } from '@/components/phamani/category-icon';
 import { DropdownTrigger } from '@/components/phamani/dropdown/dropdown-trigger';
+import { invalidClass } from '@/components/phamani/form/field-error';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -12,6 +13,8 @@ import {
 import type { Category } from '@/types/phamani';
 
 interface CategoryDropdownProps {
+    /** Campo com erro: borda vermelha. */
+    invalid?: boolean;
     value: Category | null;
     categories: Category[];
     onChange: (category: Category) => void;
@@ -25,6 +28,7 @@ export function CategoryDropdown({
     onChange,
     onCreate,
     onEdit,
+    invalid = false,
 }: CategoryDropdownProps) {
     const [open, setOpen] = useState(false);
 
@@ -32,6 +36,8 @@ export function CategoryDropdown({
         <DropdownMenu open={open} onOpenChange={setOpen}>
             <DropdownMenuTrigger asChild>
                 <DropdownTrigger
+                    aria-invalid={invalid || undefined}
+                    className={invalidClass(invalid)}
                     icon={
                         value ? (
                             <CategoryIcon

@@ -1,4 +1,5 @@
 import { useForm } from '@inertiajs/react';
+import { scrollToFirstError } from '@/components/phamani/form/field-error';
 import { today } from '@/lib/format';
 import { splitFromTransaction } from '@/lib/split';
 import { store, update } from '@/routes/transactions';
@@ -50,7 +51,57 @@ export function useTransactionForm(
         initialData(transaction, defaultAccountId),
     );
 
+    /**
+     * Confere o básico antes de ir ao servidor: no celular a resposta demora e
+     * o erro aparecia só depois. O servidor continua validando tudo.
+     */
+    function localErrors(): Partial<Record<keyof TransactionFormData, string>> {
+        const d = form.data;
+        const errors: Partial<Record<keyof TransactionFormData, string>> = {};
+
+        if (d.amount === '' || Number(d.amount) <= 0) {
+            errors.amount = 'Informe um valor maior que zero.';
+        }
+        if (!d.description.trim()) {
+            errors.description = 'Dê um nome para a transação.';
+        }
+        if (!d.category_id) {
+            errors.category_id = 'Escolha uma categoria.';
+        }
+        if (!d.split?.paid_by_contact_id && !d.account_id) {
+            errors.account_id = 'Escolha uma conta.';
+        }
+        if (!d.date) {
+            errors.date = 'Informe a data.';
+        }
+        if (
+            d.is_installment &&
+            (!d.installments_count || d.installments_count < 2)
+        ) {
+            errors.installments_count =
+                'Parcelado precisa ter pelo menos 2 parcelas.';
+        }
+        if (
+            d.is_installment &&
+            d.installment_start > (d.installments_count || 0)
+        ) {
+            errors.installment_start =
+                'A parcela inicial não pode passar do total de parcelas.';
+        }
+
+        return errors;
+    }
+
     function submit() {
+        const errors = localErrors();
+        form.clearErrors();
+        if (Object.keys(errors).length > 0) {
+            form.setError(errors);
+            scrollToFirstError();
+
+            return;
+        }
+
         form.transform((data) => ({
             ...data,
             destination_account_id:
@@ -66,6 +117,7 @@ export function useTransactionForm(
                 form.reset();
                 onSuccess?.();
             },
+            onError: () => scrollToFirstError(),
         });
     }
 

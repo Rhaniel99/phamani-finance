@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils';
 import { show as accountShow } from '@/routes/accounts';
 import { balance as updateBalance } from '@/routes/reserves';
 import type { Account } from '@/types/phamani';
+import { FieldError } from '@/components/phamani/form/field-error';
 
 interface ReserveModalProps {
     reserve: Account | null;
@@ -101,7 +102,12 @@ export function ReserveModal({
                 preserveScroll: true,
                 onStart: () => setProcessing(true),
                 onFinish: () => setProcessing(false),
-                onError: (e) => setError(e.balance ?? 'Não foi possível.'),
+                onError: (e) =>
+                    setError(
+                        e.balance ??
+                            Object.values(e)[0] ??
+                            'Não foi possível salvar. Tente de novo.',
+                    ),
                 onSuccess: () => setNewBalance(''),
             },
         );
@@ -243,9 +249,7 @@ export function ReserveModal({
                     <p className="mt-1 text-xs text-[#8B7355]">
                         A diferença entra como receita em “Rendimentos”.
                     </p>
-                    {error && (
-                        <p className="mt-1 text-xs text-[#A65D57]">{error}</p>
-                    )}
+                    <FieldError message={error} />
                 </div>
 
                 <Link

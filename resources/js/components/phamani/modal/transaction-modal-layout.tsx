@@ -63,7 +63,7 @@ export function TransactionModalLayout({
 
     return (
         <>
-            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#3D2817]/60 p-4 backdrop-blur-sm">
+            <div className="fixed inset-0 z-[60] flex items-stretch justify-center bg-[#3D2817]/60 backdrop-blur-sm md:items-center md:p-4">
                 <motion.div
                     role="dialog"
                     aria-modal="true"
@@ -73,13 +73,13 @@ export function TransactionModalLayout({
                     initial={{ opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.95 }}
-                    className="relative flex h-[85vh] w-full max-w-6xl flex-col overflow-hidden rounded-[2rem] border-2 border-[#E8DCC4] bg-[#F5EFE6] shadow-2xl md:flex-row"
+                    className="relative flex h-[100dvh] w-full max-w-6xl flex-col overflow-hidden bg-[#F5EFE6] shadow-2xl md:h-[85vh] md:flex-row md:rounded-[2rem] md:border-2 md:border-[#E8DCC4]"
                 >
                     <button
                         type="button"
                         onClick={onClose}
                         aria-label="Fechar"
-                        className="absolute top-6 right-6 z-20 text-[#6B4E3D] hover:text-[#3D2817]"
+                        className="absolute top-4 right-4 z-20 flex h-11 w-11 items-center justify-center rounded-full text-[#6B4E3D] hover:bg-[#E8DCC4] hover:text-[#3D2817] md:top-6 md:right-6"
                     >
                         <X className="h-6 w-6" />
                     </button>
