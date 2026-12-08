@@ -164,6 +164,10 @@ export interface ProjectedTransaction {
     payment_date: string;
     account: { id: string; name: string; type: string } | null;
     paid_by_contact_id: string | null;
+    /** Nome de quem paga, quando não é você. */
+    paid_by: string | null;
+    /** Recorrência de outra pessoa dividida com você (a parte prevista é a sua). */
+    shared: boolean;
     category: Transaction['category'];
     frequency: string;
 }

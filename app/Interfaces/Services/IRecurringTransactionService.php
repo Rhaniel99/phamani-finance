@@ -26,6 +26,11 @@ interface IRecurringTransactionService
     public function end(RecurringTransaction $recurring): void;
 
     /**
+     * Encerra uma série que ficou sem ocorrências (todas excluídas).
+     */
+    public function closeOrphan(RecurringTransaction $recurring): void;
+
+    /**
      * Ocorrências previstas (ainda não lançadas) que caem no mês, para os meses futuros não
      * parecerem mais leves do que são. Cada uma repete o último valor lançado da recorrência.
      * No modo "por pagamento", compra no cartão cai no mês em que a fatura vence.

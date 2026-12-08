@@ -255,6 +255,36 @@ class SharingTest extends TestCase
         $this->assertSame(['2026-11-18', '2026-12-18'], $this->mirrors()->map(fn ($t) => $t->date->toDateString())->all());
     }
 
+    public function test_shared_recurring_is_projected_for_who_accepted(): void
+    {
+        $this->connect();
+        $this->createSplit(['is_recurring' => true]);
+        $this->accept();
+
+        // Ela vê a parte dela (100) nos meses seguintes, como prevista, antes de ser lançada.
+        $this->actingAs($this->mozi)
+            ->get(route('transactions.index', ['month' => '2027-01']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('projected', 1)
+                ->where('projected.0.name', 'Empréstimo Caixa')
+                ->where('projected.0.date', '2027-01-18')
+                ->where('projected.0.amount', fn ($v) => (float) $v === 100.0)
+                ->where('projected.0.shared', true)
+                ->where('projected.0.paid_by', 'Rhaniel')
+                ->where('projected.0.category.id', $this->moziCategory->id)
+                ->where('summary.expense', fn ($v) => (float) $v === 100.0));
+    }
+
+    public function test_declined_or_pending_recurring_is_not_projected_for_her(): void
+    {
+        $this->connect();
+        $this->createSplit(['is_recurring' => true]);
+
+        $this->actingAs($this->mozi)
+            ->get(route('transactions.index', ['month' => '2027-01']))
+            ->assertInertia(fn (Assert $page) => $page->has('projected', 0));
+    }
+
     public function test_declined_series_stays_out(): void
     {
         $this->connect();
