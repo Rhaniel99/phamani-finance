@@ -4,6 +4,7 @@ namespace App\Interfaces\Services;
 
 use App\DTOs\Transaction\StoreTransactionData;
 use App\Models\RecurringTransaction;
+use App\Models\Transaction;
 
 interface IRecurringTransactionService
 {
@@ -29,6 +30,12 @@ interface IRecurringTransactionService
      * Encerra uma série que ficou sem ocorrências (todas excluídas).
      */
     public function closeOrphan(RecurringTransaction $recurring): void;
+
+    /**
+     * Lança agora as ocorrências previstas até a data (inclusive), para poder editá-las antes do dia.
+     * Devolve a ocorrência da data pedida (ou null se a data não é da série).
+     */
+    public function launchUntil(RecurringTransaction $recurring, string $date): ?Transaction;
 
     /**
      * Ocorrências previstas (ainda não lançadas) que caem no mês, para os meses futuros não

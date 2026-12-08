@@ -59,6 +59,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('transactions/{transaction}/pay', [TransactionController::class, 'unpay'])->name('transactions.unpay');
 
     Route::post('recurring/{recurring}/end', [RecurringTransactionController::class, 'end'])->name('recurring.end');
+    Route::post('recurring/{recurring}/launch', [RecurringTransactionController::class, 'launch'])->name('recurring.launch');
     Route::post('recurring/{recurring}/auto-pay', [AutoPayController::class, 'recurring'])->name('recurring.auto-pay');
     Route::post('installments/{installment}/auto-pay', [AutoPayController::class, 'installment'])->name('installments.auto-pay');
 

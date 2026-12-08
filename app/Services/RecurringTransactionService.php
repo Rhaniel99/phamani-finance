@@ -93,55 +93,94 @@ class RecurringTransactionService implements IRecurringTransactionService
         }
 
         while ($this->shouldRun($recurring, $today)) {
-            DB::transaction(function () use ($recurring, $markPaid) {
-                $runDate = $recurring->next_run->toImmutable();
-
-                // "Último valor": conta, categoria, nome, valor, divisão e quem pagou seguem a ocorrência
-                // mais recente, então uma correção feita num mês vira a base do mês seguinte.
-                $last = Transaction::query()
-                    ->where('recurring_id', $recurring->id)
-                    ->orderByDesc('date')
-                    ->orderByDesc('created_at')
-                    ->first();
-
-                $amount = $last !== null ? (float) $last->amount : (float) $recurring->amount;
-
-                /** @var Transaction $occurrence */
-                $occurrence = $this->transactions->create([
-                    'user_id' => $recurring->user_id,
-                    'account_id' => $last !== null ? $last->account_id : $recurring->account_id,
-                    'category_id' => $last->category_id ?? $recurring->category_id,
-                    'recurring_id' => $recurring->id,
-                    'name' => $last->name ?? $recurring->name,
-                    'description' => $last->description ?? $recurring->name,
-                    'type' => $last->type ?? $recurring->type,
-                    'amount' => $amount,
-                    'total_amount' => $last?->total_amount,
-                    'paid_by_contact_id' => $last?->paid_by_contact_id,
-                    'date' => $runDate->toDateString(),
-                    // Lançada no vencimento: pendente até alguém pagar (ou paga, com débito automático).
-                    'paid_at' => $markPaid || $recurring->auto_pay ? $runDate->toDateString() : null,
-                ]);
-
-                if ($last !== null) {
-                    $this->splits->copy($last, $occurrence);
-                    $this->tags->copy($last, $occurrence);
-                }
-
-                $this->balance->applyIfDue($occurrence);
-
-                $anchor = ($recurring->anchor_date ?? $runDate)->toImmutable();
-
-                $recurring->forceFill([
-                    'amount' => $amount,
-                    'next_run' => $recurring->frequency->nextFromAnchor($anchor, $runDate)->toDateString(),
-                ])->save();
-            });
-
+            $this->launchNext($recurring, $markPaid);
             $created++;
         }
 
         return $created;
+    }
+
+    public function launchUntil(RecurringTransaction $recurring, string $date): ?Transaction
+    {
+        // Só datas que a série realmente tem (a mesma conta da previsão).
+        $anchor = ($recurring->anchor_date ?? $recurring->next_run)->toImmutable();
+        $probe = $recurring->next_run->toImmutable();
+        for ($guard = 0; $guard < 400 && $probe->toDateString() < $date; $guard++) {
+            $probe = $recurring->frequency->nextFromAnchor($anchor, $probe)->toImmutable();
+        }
+        if ($probe->toDateString() !== $date
+            || ($recurring->end_date !== null && $date > $recurring->end_date->toDateString())) {
+            return null;
+        }
+
+        $launched = null;
+
+        // Lança na ordem até a data pedida (as anteriores ainda não lançadas vêm junto).
+        for ($guard = 0; $guard < 400; $guard++) {
+            $next = $recurring->next_run->toDateString();
+
+            if ($next > $date || ($recurring->end_date !== null && $next > $recurring->end_date->toDateString())) {
+                break;
+            }
+
+            // Antecipada: entra pendente; o débito automático paga no dia, como sempre.
+            $launched = $this->launchNext($recurring, markPaid: false, early: $next > now()->toDateString());
+        }
+
+        return $launched;
+    }
+
+    /**
+     * Cria a ocorrência de next_run e avança a série.
+     */
+    private function launchNext(RecurringTransaction $recurring, bool $markPaid, bool $early = false): Transaction
+    {
+        return DB::transaction(function () use ($recurring, $markPaid, $early) {
+            $runDate = $recurring->next_run->toImmutable();
+
+            // "Último valor": conta, categoria, nome, valor, divisão e quem pagou seguem a ocorrência
+            // mais recente, então uma correção feita num mês vira a base do mês seguinte.
+            $last = Transaction::query()
+                ->where('recurring_id', $recurring->id)
+                ->orderByDesc('date')
+                ->orderByDesc('created_at')
+                ->first();
+
+            $amount = $last !== null ? (float) $last->amount : (float) $recurring->amount;
+
+            /** @var Transaction $occurrence */
+            $occurrence = $this->transactions->create([
+                'user_id' => $recurring->user_id,
+                'account_id' => $last !== null ? $last->account_id : $recurring->account_id,
+                'category_id' => $last->category_id ?? $recurring->category_id,
+                'recurring_id' => $recurring->id,
+                'name' => $last->name ?? $recurring->name,
+                'description' => $last->description ?? $recurring->name,
+                'type' => $last->type ?? $recurring->type,
+                'amount' => $amount,
+                'total_amount' => $last?->total_amount,
+                'paid_by_contact_id' => $last?->paid_by_contact_id,
+                'date' => $runDate->toDateString(),
+                // Lançada no vencimento: pendente até alguém pagar (ou paga, com débito automático).
+                'paid_at' => ! $early && ($markPaid || $recurring->auto_pay) ? $runDate->toDateString() : null,
+            ]);
+
+            if ($last !== null) {
+                $this->splits->copy($last, $occurrence);
+                $this->tags->copy($last, $occurrence);
+            }
+
+            $this->balance->applyIfDue($occurrence);
+
+            $anchor = ($recurring->anchor_date ?? $runDate)->toImmutable();
+
+            $recurring->forceFill([
+                'amount' => $amount,
+                'next_run' => $recurring->frequency->nextFromAnchor($anchor, $runDate)->toDateString(),
+            ])->save();
+
+            return $occurrence;
+        });
     }
 
     public function generateAllDue(): int

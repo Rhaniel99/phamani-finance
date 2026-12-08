@@ -43,6 +43,7 @@ import {
 } from '@/lib/split';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
+import { launch as launchRecurring } from '@/routes/recurring';
 import { destroy as destroyTransfer } from '@/routes/transfers';
 import {
     index as transactionsIndex,
@@ -239,6 +240,33 @@ export default function TransactionsIndex({
     const [editing, setEditing] = useState<Transaction | null>(null);
     const [search, setSearch] = useState(filters.search ?? '');
     const [loadingMore, setLoadingMore] = useState(false);
+    const [launching, setLaunching] = useState<string | null>(null);
+
+    /**
+     * Prevista não existe ainda: lança agora (pendente) e já abre a edição,
+     * para ajustar o valor antes do dia.
+     */
+    function launchProjected(p: ProjectedTransaction) {
+        setLaunching(p.id);
+        router.post(
+            launchRecurring.url(p.recurring_id),
+            { date: p.date },
+            {
+                preserveScroll: true,
+                onSuccess: (page) => {
+                    const launched = (
+                        page.props.transactions as Paginated<Transaction>
+                    ).data.find(
+                        (t) =>
+                            t.recurring_id === p.recurring_id &&
+                            t.date.slice(0, 10) === p.date,
+                    );
+                    if (launched) setEditing(launched);
+                },
+                onFinish: () => setLaunching(null),
+            },
+        );
+    }
 
     const isAll = filters.all === '1';
     const month = filters.month ?? currentMonth();
@@ -727,6 +755,15 @@ export default function TransactionsIndex({
                                             <ProjectedRow
                                                 key={entry.projected.id}
                                                 projected={entry.projected}
+                                                launching={
+                                                    launching ===
+                                                    entry.projected.id
+                                                }
+                                                onLaunch={() =>
+                                                    launchProjected(
+                                                        entry.projected,
+                                                    )
+                                                }
                                             />
                                         ) : entry.kind === 'transfer' ? (
                                             <TransferRow
@@ -1124,45 +1161,74 @@ function SummaryCard({
 
 /**
  * Recorrência prevista: ainda não foi lançada (é lançada no dia). Aparece para o mês não parecer
- * mais leve do que é; repete o último valor da recorrência.
+ * mais leve do que é; repete o último valor. Clicar lança agora (pendente) para editar antes do dia.
  */
-function ProjectedRow({ projected }: { projected: ProjectedTransaction }) {
+function ProjectedRow({
+    projected,
+    launching,
+    onLaunch,
+}: {
+    projected: ProjectedTransaction;
+    launching: boolean;
+    onLaunch: () => void;
+}) {
     const isCard = projected.account?.type === 'credit';
+    // Dividida por outra pessoa: só quem criou altera os valores.
+    const editable = !projected.shared;
 
     return (
-        <li className="flex items-center gap-4 border-l-2 border-dashed border-[#D4C5A9] px-4 py-3 opacity-70 md:px-6">
-            <CategoryIcon
-                category={projected.category}
-                className="h-10 w-10 shrink-0 rounded-xl"
-                iconClassName="h-5 w-5"
-            />
-            <div className="min-w-0 flex-1">
-                <p className="truncate font-bold text-[#3D2817]">
-                    {projected.name}
-                </p>
-                <p className="truncate text-xs text-[#8B7355]">
-                    {projected.category?.name ?? 'Sem categoria'}
-                    {projected.account && ` · ${projected.account.name}`}
-                    {projected.paid_by && ` · Pago por ${projected.paid_by}`}
-                    {projected.shared && ' · dividida com você'}
-                    {isCard &&
-                        ` · compra em ${projected.date.slice(8, 10)}/${projected.date.slice(5, 7)}`}{' '}
-                    <span className="ml-1 rounded-full bg-[#F5EFE6] px-1.5 py-0.5 text-[10px] font-bold text-[#8B7355] uppercase">
-                        Prevista · recorrente
-                    </span>
-                </p>
-            </div>
-            <span
+        <li className="border-l-2 border-dashed border-[#D4C5A9]">
+            <button
+                type="button"
+                onClick={onLaunch}
+                disabled={!editable || launching}
+                title={
+                    editable
+                        ? 'Lançar agora para editar'
+                        : 'Dividida com você: só quem criou pode alterar'
+                }
                 className={cn(
-                    'shrink-0 font-bold',
-                    projected.type === 'income'
-                        ? 'text-[#1F5428]'
-                        : 'text-[#3D2817]',
+                    'flex w-full items-center gap-4 px-4 py-3 text-left opacity-70 md:px-6',
+                    editable
+                        ? 'cursor-pointer hover:bg-[#FBF7F1] hover:opacity-100'
+                        : 'cursor-default',
+                    launching && 'animate-pulse',
                 )}
             >
-                {projected.type === 'income' ? '+ ' : '- '}
-                {formatCurrency(projected.amount)}
-            </span>
+                <CategoryIcon
+                    category={projected.category}
+                    className="h-10 w-10 shrink-0 rounded-xl"
+                    iconClassName="h-5 w-5"
+                />
+                <div className="min-w-0 flex-1">
+                    <p className="truncate font-bold text-[#3D2817]">
+                        {projected.name}
+                    </p>
+                    <p className="truncate text-xs text-[#8B7355]">
+                        {projected.category?.name ?? 'Sem categoria'}
+                        {projected.account && ` · ${projected.account.name}`}
+                        {projected.paid_by &&
+                            ` · Pago por ${projected.paid_by}`}
+                        {projected.shared && ' · dividida com você'}
+                        {isCard &&
+                            ` · compra em ${projected.date.slice(8, 10)}/${projected.date.slice(5, 7)}`}{' '}
+                        <span className="ml-1 rounded-full bg-[#F5EFE6] px-1.5 py-0.5 text-[10px] font-bold text-[#8B7355] uppercase">
+                            {launching ? 'Lançando…' : 'Prevista · recorrente'}
+                        </span>
+                    </p>
+                </div>
+                <span
+                    className={cn(
+                        'shrink-0 font-bold',
+                        projected.type === 'income'
+                            ? 'text-[#1F5428]'
+                            : 'text-[#3D2817]',
+                    )}
+                >
+                    {projected.type === 'income' ? '+ ' : '- '}
+                    {formatCurrency(projected.amount)}
+                </span>
+            </button>
         </li>
     );
 }
