@@ -17,6 +17,11 @@ import { useAccountsForm } from '@/hooks/use-accounts-form';
 import { cn } from '@/lib/utils';
 import { canMoveMoney } from '@/types/phamani';
 import type { Account, CreateAccount } from '@/types/phamani';
+import {
+    FieldError,
+    FormErrors,
+    invalidClass,
+} from '@/components/phamani/form/field-error';
 
 interface CreateAccountDrawerProps {
     isOpen: boolean;
@@ -43,10 +48,6 @@ const TYPES: Array<{
 
 const inputClass =
     'w-full rounded-xl border-2 border-[#E8DCC4] bg-white px-4 py-3 text-[#3D2817] placeholder:text-[#D4C5A9] focus:border-[#6B4E3D] focus:outline-none';
-
-function FieldError({ message }: { message?: string }) {
-    return message ? <p className="text-xs text-[#D4183D]">{message}</p> : null;
-}
 
 export function CreateAccountDrawer({
     isOpen,
@@ -105,7 +106,7 @@ function AccountForm({
             onSubmit={submit}
             className="flex flex-1 flex-col overflow-y-auto"
         >
-            <div className="flex-1 space-y-8 p-6">
+            <div className="flex-1 space-y-6 p-4 sm:space-y-8 sm:p-6">
                 <div className="space-y-3">
                     <Label
                         htmlFor="account-name"
@@ -120,7 +121,8 @@ function AccountForm({
                         placeholder={
                             isCard ? 'Ex: Nubank Platinum' : 'Ex: Nubank'
                         }
-                        className={inputClass}
+                        aria-invalid={!!errors.name || undefined}
+                        className={cn(inputClass, invalidClass(errors.name))}
                     />
                     <FieldError message={errors.name} />
                 </div>
@@ -181,7 +183,11 @@ function AccountForm({
                                     e.target.value.replace(/[^\d,.-]/g, ''),
                                 )
                             }
-                            className={inputClass}
+                            aria-invalid={!!errors.balance || undefined}
+                            className={cn(
+                                inputClass,
+                                invalidClass(errors.balance),
+                            )}
                         />
                         <p className="text-xs text-[#8B7355]">
                             {isEditing
@@ -237,7 +243,13 @@ function AccountForm({
                                     )
                                 }
                                 placeholder="5000,00"
-                                className={inputClass}
+                                aria-invalid={
+                                    !!errors.credit_limit || undefined
+                                }
+                                className={cn(
+                                    inputClass,
+                                    invalidClass(errors.credit_limit),
+                                )}
                             />
                             <FieldError message={errors.credit_limit} />
                         </div>
@@ -265,7 +277,13 @@ function AccountForm({
                                         )
                                     }
                                     placeholder="25"
-                                    className={inputClass}
+                                    aria-invalid={
+                                        !!errors.closing_day || undefined
+                                    }
+                                    className={cn(
+                                        inputClass,
+                                        invalidClass(errors.closing_day),
+                                    )}
                                 />
                                 <FieldError message={errors.closing_day} />
                             </div>
@@ -291,7 +309,11 @@ function AccountForm({
                                         )
                                     }
                                     placeholder="5"
-                                    className={inputClass}
+                                    aria-invalid={!!errors.due_day || undefined}
+                                    className={cn(
+                                        inputClass,
+                                        invalidClass(errors.due_day),
+                                    )}
                                 />
                                 <FieldError message={errors.due_day} />
                             </div>
@@ -314,7 +336,10 @@ function AccountForm({
                                             e.target.value,
                                         )
                                     }
-                                    className={inputClass}
+                                    className={cn(
+                                        inputClass,
+                                        invalidClass(errors.payment_account_id),
+                                    )}
                                 >
                                     <option value="">Escolher na hora</option>
                                     {paymentAccounts.map((a) => (
@@ -360,10 +385,26 @@ function AccountForm({
                 )}
             </div>
 
-            <div className="border-t border-[#E8DCC4] bg-[#F5EFE6] p-6">
+            <div className="space-y-3 border-t border-[#E8DCC4] bg-[#F5EFE6] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6">
+                <FormErrors
+                    errors={errors}
+                    shown={[
+                        'name',
+                        'balance',
+                        'credit_limit',
+                        'closing_day',
+                        'due_day',
+                        'payment_account_id',
+                        'goal_amount',
+                        'goal_date',
+                        'auto_amount',
+                        'auto_day',
+                        'auto_from_account_id',
+                    ]}
+                />
                 <button
                     type="submit"
-                    disabled={form.processing || !data.name}
+                    disabled={form.processing}
                     className="w-full rounded-xl bg-[#8B7355] py-4 text-lg font-medium text-[#F5EFE6] shadow-lg transition-colors hover:bg-[#6B4E3D] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     {isEditing

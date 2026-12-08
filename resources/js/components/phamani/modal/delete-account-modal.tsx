@@ -12,6 +12,7 @@ import {
 import { formatCurrency } from '@/lib/format';
 import { destroy, impact as impactRoute } from '@/routes/accounts';
 import type { Account } from '@/types/phamani';
+import { FieldError } from '@/components/phamani/form/field-error';
 
 interface Impact {
     transactions: number;
@@ -86,7 +87,12 @@ export function DeleteAccountModal({
             onStart: () => setProcessing(true),
             onFinish: () => setProcessing(false),
             onError: (e) =>
-                setError(e.confirm ?? e.account ?? 'Não foi possível excluir.'),
+                setError(
+                    e.confirm ??
+                        e.account ??
+                        Object.values(e)[0] ??
+                        'Não foi possível excluir. Tente de novo.',
+                ),
             onSuccess: () => {
                 onClose();
                 onDeleted?.();
@@ -212,9 +218,9 @@ export function DeleteAccountModal({
                     </div>
                 )}
 
-                {error && <p className="text-sm text-[#A65D57]">{error}</p>}
+                <FieldError message={error} />
 
-                <div className="flex justify-end gap-2">
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                     <Button variant="secondary" onClick={onClose}>
                         Cancelar
                     </Button>

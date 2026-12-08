@@ -33,6 +33,7 @@ import type {
     InvoiceStatus,
     Transaction,
 } from '@/types/phamani';
+import { FieldError } from '@/components/phamani/form/field-error';
 
 interface CardPageProps {
     card: Account;
@@ -102,7 +103,7 @@ export default function CardShow({
         <>
             <Head title={card.name} />
 
-            <div className="p-6 md:p-8">
+            <div className="px-4 pt-4 pb-24 sm:p-6 md:p-8">
                 <DashboardHeader
                     title={card.name}
                     subtitle={
@@ -112,13 +113,14 @@ export default function CardShow({
                     }
                     onBack={() => router.visit(dashboard.url())}
                     actions={
-                        <div className="flex gap-2">
+                        <div className="flex w-full gap-2 sm:w-auto">
                             <Button
                                 variant="secondary"
                                 onClick={() => setEditingCard(true)}
-                                className="h-12"
+                                className="h-11 flex-1 px-3 whitespace-nowrap sm:flex-none md:h-12 md:px-6"
                             >
-                                <Pencil className="h-5 w-5 md:mr-2" />
+                                <Pencil className="mr-1.5 h-4 w-4 md:mr-2 md:h-5 md:w-5" />
+                                <span className="md:hidden">Editar</span>
                                 <span className="hidden md:inline">
                                     Editar cartão
                                 </span>
@@ -126,10 +128,11 @@ export default function CardShow({
                             <Button
                                 variant="secondary"
                                 onClick={() => setImportOpen(true)}
-                                className="h-12"
+                                className="h-11 flex-1 px-3 whitespace-nowrap sm:flex-none md:h-12 md:px-6"
                                 title="Importar extrato (PDF ou print)"
                             >
-                                <FileScan className="h-5 w-5 md:mr-2" />
+                                <FileScan className="mr-1.5 h-4 w-4 md:mr-2 md:h-5 md:w-5" />
+                                <span className="md:hidden">Importar</span>
                                 <span className="hidden md:inline">
                                     Importar extrato
                                 </span>
@@ -137,10 +140,13 @@ export default function CardShow({
                             <Button
                                 variant="primary"
                                 onClick={() => setNewPurchaseOpen(true)}
-                                className="h-12"
+                                className="h-11 flex-1 px-3 whitespace-nowrap sm:flex-none md:h-12 md:px-6"
                             >
-                                <Plus className="h-5 w-5 md:mr-2" />
-                                <span className="hidden md:inline">
+                                <Plus className="mr-1.5 h-4 w-4 md:mr-2 md:h-5 md:w-5" />
+                                <span className="min-[420px]:hidden">
+                                    Compra
+                                </span>
+                                <span className="hidden min-[420px]:inline">
                                     Nova compra
                                 </span>
                             </Button>
@@ -181,8 +187,8 @@ export default function CardShow({
                 )}
 
                 {/* Limite */}
-                <div className="mb-8 rounded-3xl border-2 border-[#3D2817] bg-[#E8DCC4] p-6">
-                    <div className="mb-4 grid grid-cols-3 gap-4">
+                <div className="mb-6 rounded-3xl border-2 border-[#3D2817] bg-[#E8DCC4] p-4 sm:mb-8 sm:p-6">
+                    <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
                         <Stat
                             label="Limite"
                             value={limit != null ? formatCurrency(limit) : '—'}
@@ -199,6 +205,7 @@ export default function CardShow({
                                     : '—'
                             }
                             strong
+                            className="order-first col-span-2 sm:order-none sm:col-span-1"
                         />
                     </div>
                     {limit != null && limit > 0 && (
@@ -320,20 +327,22 @@ function Stat({
     label,
     value,
     strong = false,
+    className,
 }: {
     label: string;
     value: string;
     strong?: boolean;
+    className?: string;
 }) {
     return (
-        <div>
+        <div className={cn('min-w-0', className)}>
             <p className="text-xs font-bold tracking-wider text-[#8B7355] uppercase">
                 {label}
             </p>
             <p
                 className={cn(
-                    'font-bold text-[#3D2817]',
-                    strong ? 'text-2xl' : 'text-lg',
+                    'font-bold break-words text-[#3D2817] tabular-nums',
+                    strong ? 'text-2xl' : 'text-base sm:text-lg',
                 )}
             >
                 {value}
@@ -496,9 +505,7 @@ function InvoicePanel({
                                     : `Pagar ${formatCurrency(invoice.total)}`}
                             </button>
                         </div>
-                        {error && (
-                            <p className="text-xs text-[#D4183D]">{error}</p>
-                        )}
+                        <FieldError message={error} />
                         <p className="text-xs text-[#8B7355]">
                             O valor sai da conta escolhida e libera o limite.
                             Não conta como despesa: as compras já foram contadas

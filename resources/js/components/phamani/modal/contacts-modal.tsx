@@ -58,7 +58,7 @@ export function ContactsModal({ open, onOpenChange }: ContactsModalProps) {
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent
                 onOpenAutoFocus={(e) => e.preventDefault()}
-                className="max-w-md overflow-hidden border-[#E8DCC4] bg-[#F5EFE6] p-0"
+                className="max-w-md border-[#E8DCC4] bg-[#F5EFE6] p-0"
             >
                 <DialogHeader className="border-b border-[#E8DCC4] px-6 pt-6 pb-4">
                     <DialogTitle className="text-xl text-[#3D2817]">

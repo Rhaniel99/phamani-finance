@@ -32,6 +32,7 @@ import type {
     ImportReview,
     StatementImportState,
 } from '@/types/phamani';
+import { FieldError } from '@/components/phamani/form/field-error';
 
 interface ImportPageProps {
     card: {
@@ -128,7 +129,7 @@ export default function ImportPage({
         <>
             <Head title={`Importar extrato · ${card.name}`} />
 
-            <div className="p-6 md:p-8">
+            <div className="px-4 pt-4 pb-24 sm:p-6 md:p-8">
                 <DashboardHeader
                     title="Importar extrato"
                     subtitle={
@@ -139,18 +140,18 @@ export default function ImportPage({
                     onBack={() => router.visit(cardShow.url(card.id))}
                     actions={
                         imp.status !== 'done' && (
-                            <Button
-                                variant="secondary"
-                                className="h-12"
-                                onClick={() =>
-                                    router.delete(discardImport.url(imp.id))
-                                }
-                            >
-                                <Trash2 className="h-5 w-5 md:mr-2" />
-                                <span className="hidden md:inline">
+                            <div className="flex justify-end">
+                                <Button
+                                    variant="secondary"
+                                    className="h-10 px-4 md:h-12"
+                                    onClick={() =>
+                                        router.delete(discardImport.url(imp.id))
+                                    }
+                                >
+                                    <Trash2 className="mr-2 h-4 w-4 md:h-5 md:w-5" />
                                     Descartar
-                                </span>
-                            </Button>
+                                </Button>
+                            </div>
                         )
                     }
                 />
@@ -688,11 +689,7 @@ function Review({
                         importação
                     </label>
 
-                    {firstError && (
-                        <p className="mt-3 text-sm text-[#A65D57]">
-                            {firstError}
-                        </p>
-                    )}
+                    <FieldError message={firstError} />
 
                     <Button
                         className="mt-4 h-12 w-full"
@@ -930,9 +927,7 @@ function LineRow({
                 )}
             </div>
 
-            {error && (
-                <p className="mt-1 pl-8 text-xs text-[#A65D57]">{error}</p>
-            )}
+            <FieldError message={error} />
 
             {open && (
                 <div className="mt-3 grid gap-3 border-t border-[#F5EFE6] pt-3 pl-8 md:grid-cols-2">

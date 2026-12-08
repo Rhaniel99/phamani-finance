@@ -5,13 +5,13 @@ import { formatCurrency, today } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { emergency } from '@/routes/reserves';
 import type { Account, CreateAccount } from '@/types/phamani';
+import {
+    FieldError,
+    invalidClass,
+} from '@/components/phamani/form/field-error';
 
 const inputClass =
     'w-full rounded-xl border-2 border-[#E8DCC4] bg-white px-4 py-3 text-[#3D2817] placeholder:text-[#D4C5A9] focus:border-[#6B4E3D] focus:outline-none';
-
-function FieldError({ message }: { message?: string }) {
-    return message ? <p className="text-xs text-[#D4183D]">{message}</p> : null;
-}
 
 interface ReserveFieldsProps {
     data: CreateAccount;
@@ -153,7 +153,13 @@ export function ReserveFields({
                                             ),
                                         )
                                     }
-                                    className={inputClass}
+                                    aria-invalid={
+                                        !!errors.auto_amount || undefined
+                                    }
+                                    className={cn(
+                                        inputClass,
+                                        invalidClass(errors.auto_amount),
+                                    )}
                                     aria-label="Valor por mês"
                                 />
                                 <FieldError message={errors.auto_amount} />
@@ -210,7 +216,13 @@ export function ReserveFields({
                                         e.target.value,
                                     )
                                 }
-                                className={inputClass}
+                                aria-invalid={
+                                    !!errors.auto_from_account_id || undefined
+                                }
+                                className={cn(
+                                    inputClass,
+                                    invalidClass(errors.auto_from_account_id),
+                                )}
                                 aria-label="Sai de"
                             >
                                 <option value="">Sai de qual conta?</option>

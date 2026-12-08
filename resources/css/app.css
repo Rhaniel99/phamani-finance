@@ -84,3 +84,26 @@
         display: none;
     }
 }
+
+/*
+ * Celular: campos com letra menor que 16px fazem o iPhone dar zoom ao tocar.
+ * Fora de @layer para valer sobre as classes text-sm/text-xs dos campos.
+ */
+@media (max-width: 639px) {
+    input.text-sm,
+    input.text-xs,
+    select.text-sm,
+    select.text-xs,
+    textarea.text-sm,
+    textarea.text-xs {
+        font-size: 16px;
+    }
+}
+
+/* Toque: sem o atraso/realce cinza do toque em botões e links. */
+button,
+a,
+[role='button'] {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+}

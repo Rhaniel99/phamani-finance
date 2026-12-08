@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
 import {
+    BarChart3,
     Layers,
     Loader2,
     TrendingDown,
@@ -49,12 +50,13 @@ export function DashboardContent({
 
     return (
         <>
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-6 xl:grid-cols-4">
                 <KPICard
                     title="Saldo disponível"
                     value={formatCurrency(kpis.total_balance)}
                     icon={Wallet}
                     variant="primary"
+                    className="col-span-2 md:col-span-1"
                     footnote={
                         [
                             kpis.reserve_balance !== 0 &&
@@ -96,12 +98,13 @@ export function DashboardContent({
                     title="Parcelamentos"
                     value={formatCurrency(kpis.installments.value)}
                     icon={Layers}
+                    className="col-span-2 sm:col-span-1"
                 />
             </div>
 
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-                <Card className="min-h-0 min-w-0 md:col-span-2">
-                    <div className="mb-6 flex items-center justify-between">
+            <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-3">
+                <Card className="min-h-0 min-w-0 p-4 sm:p-6 md:col-span-2">
+                    <div className="mb-4 flex flex-wrap items-start justify-between gap-3 sm:mb-6">
                         <div>
                             <h3 className="font-bold text-[#3D2817]">
                                 Fluxo de Caixa
@@ -130,28 +133,49 @@ export function DashboardContent({
                         </div>
                     </div>
 
-                    <div className="relative h-72 w-full overflow-hidden">
+                    <div className="relative h-56 w-full overflow-hidden sm:h-72">
                         {loading && (
                             <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#F5EFE6]/60">
                                 <Loader2 className="h-6 w-6 animate-spin text-[#6B4F3A]" />
                             </div>
                         )}
-                        <CashFlowChart data={cashFlow} />
+                        {cashFlow.every((p) => !p.income && !p.expense) ? (
+                            <EmptyChart
+                                text={`Nenhuma movimentação ${periodLabel}.`}
+                            />
+                        ) : (
+                            <CashFlowChart data={cashFlow} />
+                        )}
                     </div>
                 </Card>
 
-                <Card className="min-w-0">
-                    <div className="mb-6">
+                <Card className="min-w-0 p-4 sm:p-6">
+                    <div className="mb-4 sm:mb-6">
                         <h3 className="font-bold text-[#3D2817]">Categorias</h3>
                         <p className="text-sm text-[#8B7355]">
                             Despesas {periodLabel}
                         </p>
                     </div>
-                    <div className="h-72 w-full">
-                        <CategoryPieChart data={categoryPie} />
+                    <div className="h-64 w-full sm:h-72">
+                        {categoryPie.length === 0 ? (
+                            <EmptyChart
+                                text={`Nenhuma despesa ${periodLabel}.`}
+                            />
+                        ) : (
+                            <CategoryPieChart data={categoryPie} />
+                        )}
                     </div>
                 </Card>
             </div>
         </>
+    );
+}
+
+function EmptyChart({ text }: { text: string }) {
+    return (
+        <div className="flex h-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[#D4C5A9] text-center text-sm text-[#8B7355]">
+            <BarChart3 className="h-8 w-8 text-[#D4C5A9]" aria-hidden />
+            {text}
+        </div>
     );
 }

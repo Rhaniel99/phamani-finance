@@ -1,4 +1,5 @@
 import { useForm } from '@inertiajs/react';
+import { scrollToFirstError } from '@/components/phamani/form/field-error';
 import { store, update } from '@/routes/accounts';
 import type { Account, CreateAccount } from '@/types/phamani';
 
@@ -67,6 +68,19 @@ export function useAccountsForm(
     const form = useForm<CreateAccount>(initial);
 
     function submit() {
+        form.clearErrors();
+        if (!form.data.name.trim()) {
+            form.setError(
+                'name',
+                form.data.type === 'credit'
+                    ? 'Dê um nome para o cartão.'
+                    : 'Dê um nome para a conta.',
+            );
+            scrollToFirstError();
+
+            return;
+        }
+
         form.transform(({ auto_enabled, ...data }) => {
             const isReserve = data.type === 'reserve';
             const auto = isReserve && auto_enabled;
@@ -99,6 +113,7 @@ export function useAccountsForm(
                 if (!account) form.reset();
                 onSuccess?.();
             },
+            onError: () => scrollToFirstError(),
         });
     }
 

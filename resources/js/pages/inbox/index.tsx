@@ -20,6 +20,7 @@ import type {
     PendingInvitation,
     ShareSummary,
 } from '@/types/phamani';
+import { FieldError } from '@/components/phamani/form/field-error';
 
 interface InboxProps {
     invitations: PendingInvitation[];
@@ -57,7 +58,7 @@ export default function InboxIndex({
         <>
             <Head title="Pendências" />
 
-            <div className="mx-auto max-w-4xl p-6 md:p-8">
+            <div className="mx-auto max-w-4xl px-4 pt-4 pb-24 sm:p-6 md:p-8">
                 <DashboardHeader
                     title="Pendências"
                     subtitle="Convites e divisões compartilhadas com você"
@@ -300,7 +301,7 @@ function PendingShareCard({
                 </div>
             </div>
 
-            {error && <p className="mt-2 text-xs text-[#D4183D]">{error}</p>}
+            <FieldError message={error} className="mt-2" />
 
             <p className="mt-3 text-xs text-[#8B7355]">
                 {share.source_type === 'transaction'

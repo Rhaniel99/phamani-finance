@@ -35,7 +35,7 @@ export function DashboardSidebar({
             <Button
                 variant="primary"
                 size="lg"
-                className="flex w-full flex-col gap-2 rounded-2xl py-8 text-lg shadow-xl"
+                className="hidden w-full flex-col gap-2 rounded-2xl py-8 text-lg shadow-xl lg:flex"
                 onClick={onNewTransaction}
             >
                 <Plus className="h-8 w-8" />

@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { store } from '@/routes/imports';
+import { FormErrors } from '@/components/phamani/form/field-error';
 
 interface ImportStatementModalProps {
     cardId: string;
@@ -71,7 +72,6 @@ export function ImportStatementModal({
         onClose();
     }
 
-    const errors = Object.values(form.errors);
     const uploading = form.processing && form.progress;
 
     return (
@@ -174,11 +174,9 @@ export function ImportStatementModal({
                     </div>
                 )}
 
-                {errors.length > 0 && (
-                    <p className="text-sm text-[#A65D57]">{errors[0]}</p>
-                )}
+                <FormErrors errors={form.errors} />
 
-                <div className="flex justify-end gap-2">
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                     <Button
                         variant="secondary"
                         onClick={close}

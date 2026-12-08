@@ -2,6 +2,7 @@ import { Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { AccountIcon } from '@/components/phamani/account-icon';
 import { DropdownTrigger } from '@/components/phamani/dropdown/dropdown-trigger';
+import { invalidClass } from '@/components/phamani/form/field-error';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -14,6 +15,8 @@ import { ACCOUNT_TYPE_LABELS, isCreditCard } from '@/types/phamani';
 import type { Account } from '@/types/phamani';
 
 interface AccountDropdownProps {
+    /** Campo com erro: borda vermelha. */
+    invalid?: boolean;
     value: Account | null;
     accounts: Account[];
     onChange: (account: Account) => void;
@@ -27,6 +30,7 @@ export function AccountDropdown({
     onChange,
     onCreate,
     onEdit,
+    invalid = false,
 }: AccountDropdownProps) {
     const [open, setOpen] = useState(false);
     const plain = accounts.filter((a) => !isCreditCard(a));
@@ -72,6 +76,8 @@ export function AccountDropdown({
         <DropdownMenu open={open} onOpenChange={setOpen}>
             <DropdownMenuTrigger asChild>
                 <DropdownTrigger
+                    aria-invalid={invalid || undefined}
+                    className={invalidClass(invalid)}
                     icon={value ? <AccountIcon type={value.type} /> : undefined}
                     title={value ? value.name : 'Conta'}
                     subtitle={

@@ -18,6 +18,11 @@ import {
 } from '@/routes/settlements';
 import { canMoveMoney, canTransfer, isReserve } from '@/types/phamani';
 import type { Account, PendingSettlement, Receivable } from '@/types/phamani';
+import {
+    FieldError,
+    FormErrors,
+    scrollToFirstError,
+} from '@/components/phamani/form/field-error';
 
 interface ReceiveModalProps {
     receivable: Receivable | null;
@@ -77,6 +82,14 @@ export function ReceiveModal({
     function submit() {
         if (!receivable) return;
 
+        if (selected.length === 0) {
+            setErrors({ split_ids: 'Marque pelo menos um item do acerto.' });
+            scrollToFirstError();
+
+            return;
+        }
+        setErrors({});
+
         router.post(
             receive.url(receivable.contact.id),
             { split_ids: selected, account_id: accountId, date },
@@ -84,7 +97,10 @@ export function ReceiveModal({
                 preserveScroll: true,
                 onStart: () => setProcessing(true),
                 onFinish: () => setProcessing(false),
-                onError: (e) => setErrors(e),
+                onError: (e) => {
+                    setErrors(e);
+                    scrollToFirstError();
+                },
                 onSuccess: () => onClose(),
             },
         );
@@ -94,9 +110,9 @@ export function ReceiveModal({
         <Dialog open={!!receivable} onOpenChange={(open) => !open && onClose()}>
             <DialogContent
                 onOpenAutoFocus={(e) => e.preventDefault()}
-                className="max-w-lg overflow-hidden border-[#E8DCC4] bg-[#F5EFE6] p-0"
+                className="max-w-lg border-[#E8DCC4] bg-[#F5EFE6] p-0"
             >
-                <DialogHeader className="border-b border-[#E8DCC4] px-6 pt-6 pb-4">
+                <DialogHeader className="border-b border-[#E8DCC4] px-4 pt-5 pr-12 pb-4 text-left sm:px-6 sm:pt-6">
                     <DialogTitle className="text-xl text-[#3D2817]">
                         Acerto com {name}
                     </DialogTitle>
@@ -106,7 +122,7 @@ export function ReceiveModal({
                     </DialogDescription>
                 </DialogHeader>
 
-                <div className="max-h-[60vh] space-y-5 overflow-y-auto px-6 py-4">
+                <div className="space-y-5 px-4 py-4 sm:max-h-[60vh] sm:overflow-y-auto sm:px-6">
                     {receivable.pending.map((p) => (
                         <PendingToConfirm
                             key={p.id}
@@ -131,11 +147,7 @@ export function ReceiveModal({
                                 currentMonth={receivable.current_month}
                                 currentDeadline={receivable.current_deadline}
                             />
-                            {errors.split_ids && (
-                                <p className="text-xs text-[#D4183D]">
-                                    {errors.split_ids}
-                                </p>
-                            )}
+                            <FieldError message={errors.split_ids} />
 
                             {receivable.contact.linked && (
                                 <p className="rounded-xl bg-[#FBF7F1] p-3 text-xs text-[#6B4E3D]">
@@ -145,7 +157,7 @@ export function ReceiveModal({
                                 </p>
                             )}
 
-                            <div className="grid grid-cols-2 gap-3">
+                            <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
                                 <div>
                                     <label
                                         htmlFor="receive-account"
@@ -169,11 +181,7 @@ export function ReceiveModal({
                                             </option>
                                         ))}
                                     </select>
-                                    {errors.account_id && (
-                                        <p className="mt-1 text-xs text-[#D4183D]">
-                                            {errors.account_id}
-                                        </p>
-                                    )}
+                                    <FieldError message={errors.account_id} />
                                 </div>
                                 <div>
                                     <label
@@ -198,33 +206,35 @@ export function ReceiveModal({
                 </div>
 
                 {receivable.items.length > 0 && (
-                    <div className="flex items-center justify-between border-t border-[#E8DCC4] px-6 py-4">
-                        <span className="text-sm text-[#6B4E3D]">
-                            Total{' '}
-                            <strong className="text-[#3D2817]">
-                                {formatCurrency(total)}
-                            </strong>
-                        </span>
-                        <div className="flex gap-2">
-                            <button
-                                type="button"
-                                onClick={onClose}
-                                className="rounded-xl px-4 py-2 text-sm font-semibold text-[#6B4E3D] hover:bg-[#E8DCC4]"
-                            >
-                                Fechar
-                            </button>
-                            <button
-                                type="button"
-                                onClick={submit}
-                                disabled={
-                                    processing ||
-                                    selected.length === 0 ||
-                                    !accountId
-                                }
-                                className="rounded-xl bg-[#3D2817] px-4 py-2 text-sm font-bold text-[#F5EFE6] hover:bg-[#6B4E3D] disabled:opacity-40"
-                            >
-                                Registrar recebimento
-                            </button>
+                    <div className="space-y-3 border-t border-[#E8DCC4] px-4 py-4 sm:px-6">
+                        <FormErrors
+                            errors={errors}
+                            shown={['split_ids', 'account_id']}
+                        />
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                            <span className="text-sm text-[#6B4E3D]">
+                                Total{' '}
+                                <strong className="text-[#3D2817]">
+                                    {formatCurrency(total)}
+                                </strong>
+                            </span>
+                            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+                                <button
+                                    type="button"
+                                    onClick={onClose}
+                                    className="rounded-xl px-4 py-3 text-sm font-semibold text-[#6B4E3D] hover:bg-[#E8DCC4] sm:py-2"
+                                >
+                                    Fechar
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={submit}
+                                    disabled={processing || !accountId}
+                                    className="rounded-xl bg-[#3D2817] px-4 py-3 text-sm font-bold text-[#F5EFE6] hover:bg-[#6B4E3D] disabled:opacity-40 sm:py-2"
+                                >
+                                    Registrar recebimento
+                                </button>
+                            </div>
                         </div>
                     </div>
                 )}
@@ -309,7 +319,7 @@ function PendingToConfirm({
                     <X className="h-4 w-4" /> Não recebi
                 </button>
             </div>
-            {error && <p className="text-xs text-[#D4183D]">{error}</p>}
+            <FieldError message={error} />
         </div>
     );
 }
