@@ -17,6 +17,7 @@ import { ShowTransactionDrawer } from '@/components/phamani/drawer/show-transact
 import { ImportStatementModal } from '@/components/phamani/modal/import-statement-modal';
 import { NewTransactionModal } from '@/components/phamani/modal/new-transaction-modal';
 import { Button } from '@/components/phamani/ui/button';
+import { dayLabel, groupByDay } from '@/lib/days';
 import { formatCurrency, formatDate, formatMonth, today } from '@/lib/format';
 import { isThirdParty, receivableSplits } from '@/lib/split';
 import { cn } from '@/lib/utils';
@@ -631,116 +632,143 @@ function InvoicePurchases({
                 </div>
             )}
 
-            <ul className="divide-y divide-[#E8DCC4]">
-                {transactions.map((t) => {
-                    const isChecked = !!t.reconciled_at;
-                    const forOthers = isThirdParty(t);
-                    const split = !forOthers && t.total_amount != null;
-
-                    return (
-                        <li
-                            key={t.id}
-                            className={cn(
-                                'flex items-center gap-1 pl-3 transition-colors',
-                                isChecked && 'bg-[#F7FBF7]',
+            {groupByDay(transactions, (t) => t.date).map((day) => (
+                <section key={day.date}>
+                    <div className="flex items-baseline justify-between gap-3 border-b border-[#E8DCC4] bg-[#F7F1E6] px-4 py-1.5 text-xs sm:px-6">
+                        <h4 className="font-semibold text-[#6B4E3D]">
+                            {dayLabel(day.date)}
+                        </h4>
+                        <span className="font-medium text-[#8B7355] tabular-nums">
+                            {day.items.length > 1 &&
+                                `${day.items.length} compras · `}
+                            {formatCurrency(
+                                day.items.reduce(
+                                    (sum, t) => sum + chargedAmount(t),
+                                    0,
+                                ),
                             )}
-                        >
-                            <button
-                                type="button"
-                                role="checkbox"
-                                aria-checked={isChecked}
-                                aria-label={
-                                    isChecked
-                                        ? `Desmarcar ${t.name} como conferida`
-                                        : `Marcar ${t.name} como conferida`
-                                }
-                                title={isChecked ? 'Conferida' : 'Conferir'}
-                                disabled={busy === t.id}
-                                onClick={() => toggle(t)}
-                                className={cn(
-                                    'flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 transition-colors disabled:opacity-50',
-                                    isChecked
-                                        ? 'border-[#1F5428] bg-[#1F5428] text-white'
-                                        : 'border-[#D4C5A9] bg-white hover:border-[#6B4E3D]',
-                                )}
-                            >
-                                {isChecked && <Check className="h-4 w-4" />}
-                            </button>
+                        </span>
+                    </div>
+                    <ul className="divide-y divide-[#E8DCC4] border-b border-[#E8DCC4] last:border-b-0">
+                        {day.items.map((t) => {
+                            const isChecked = !!t.reconciled_at;
+                            const forOthers = isThirdParty(t);
+                            const split = !forOthers && t.total_amount != null;
 
-                            <button
-                                type="button"
-                                onClick={() => onOpen(t)}
-                                className="flex min-w-0 flex-1 items-center justify-between gap-4 py-4 pr-6 pl-2 text-left hover:bg-[#F5EFE6]/60"
-                            >
-                                <div className="flex min-w-0 items-center gap-3">
-                                    <CategoryIcon
-                                        category={t.category}
-                                        className="h-10 w-10 shrink-0 rounded-xl"
-                                        iconClassName="h-5 w-5"
-                                    />
-                                    <div className="min-w-0">
-                                        <p
+                            return (
+                                <li
+                                    key={t.id}
+                                    className={cn(
+                                        'flex items-center gap-1 pl-3 transition-colors',
+                                        isChecked && 'bg-[#F7FBF7]',
+                                    )}
+                                >
+                                    <button
+                                        type="button"
+                                        role="checkbox"
+                                        aria-checked={isChecked}
+                                        aria-label={
+                                            isChecked
+                                                ? `Desmarcar ${t.name} como conferida`
+                                                : `Marcar ${t.name} como conferida`
+                                        }
+                                        title={
+                                            isChecked ? 'Conferida' : 'Conferir'
+                                        }
+                                        disabled={busy === t.id}
+                                        onClick={() => toggle(t)}
+                                        className={cn(
+                                            'flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 transition-colors disabled:opacity-50',
+                                            isChecked
+                                                ? 'border-[#1F5428] bg-[#1F5428] text-white'
+                                                : 'border-[#D4C5A9] bg-white hover:border-[#6B4E3D]',
+                                        )}
+                                    >
+                                        {isChecked && (
+                                            <Check className="h-4 w-4" />
+                                        )}
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => onOpen(t)}
+                                        className="flex min-w-0 flex-1 items-center justify-between gap-4 py-4 pr-6 pl-2 text-left hover:bg-[#F5EFE6]/60"
+                                    >
+                                        <div className="flex min-w-0 items-center gap-3">
+                                            <CategoryIcon
+                                                category={t.category}
+                                                className="h-10 w-10 shrink-0 rounded-xl"
+                                                iconClassName="h-5 w-5"
+                                            />
+                                            <div className="min-w-0">
+                                                <p
+                                                    className={cn(
+                                                        'truncate font-bold',
+                                                        isChecked
+                                                            ? 'text-[#6B4E3D]'
+                                                            : 'text-[#3D2817]',
+                                                    )}
+                                                >
+                                                    {t.name}
+                                                </p>
+                                                <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-[#8B7355]">
+                                                    <span>
+                                                        {t.category?.name ??
+                                                            'Sem categoria'}
+                                                    </span>
+                                                    {split && (
+                                                        <span
+                                                            className="inline-flex items-center gap-1 text-[#6B4E3D]"
+                                                            title="Compra dividida: o valor ao lado é o cheio (o da fatura)"
+                                                        >
+                                                            ·
+                                                            <Users className="h-3 w-3" />
+                                                            sua parte{' '}
+                                                            {formatCurrency(
+                                                                t.amount,
+                                                            )}
+                                                        </span>
+                                                    )}
+                                                    {forOthers && (
+                                                        <span
+                                                            className="inline-flex items-center gap-1 text-[#A65D57]"
+                                                            title="Compra para outra pessoa: não entra nas suas despesas"
+                                                        >
+                                                            ·
+                                                            <HandCoins className="h-3 w-3" />
+                                                            para{' '}
+                                                            {receivableSplits(t)
+                                                                .map(
+                                                                    (x) =>
+                                                                        x
+                                                                            .contact
+                                                                            ?.name,
+                                                                )
+                                                                .filter(Boolean)
+                                                                .join(', ')}
+                                                        </span>
+                                                    )}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <span
                                             className={cn(
-                                                'truncate font-bold',
-                                                isChecked
-                                                    ? 'text-[#6B4E3D]'
+                                                'shrink-0 text-sm font-bold',
+                                                t.type === 'income'
+                                                    ? 'text-[#1F5428]'
                                                     : 'text-[#3D2817]',
                                             )}
                                         >
-                                            {t.name}
-                                        </p>
-                                        <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-[#8B7355]">
-                                            <span>
-                                                {formatDate(t.date)} ·{' '}
-                                                {t.category?.name}
-                                            </span>
-                                            {split && (
-                                                <span
-                                                    className="inline-flex items-center gap-1 text-[#6B4E3D]"
-                                                    title="Compra dividida: o valor ao lado é o cheio (o da fatura)"
-                                                >
-                                                    ·
-                                                    <Users className="h-3 w-3" />
-                                                    sua parte{' '}
-                                                    {formatCurrency(t.amount)}
-                                                </span>
-                                            )}
-                                            {forOthers && (
-                                                <span
-                                                    className="inline-flex items-center gap-1 text-[#A65D57]"
-                                                    title="Compra para outra pessoa: não entra nas suas despesas"
-                                                >
-                                                    ·
-                                                    <HandCoins className="h-3 w-3" />
-                                                    para{' '}
-                                                    {receivableSplits(t)
-                                                        .map(
-                                                            (x) =>
-                                                                x.contact?.name,
-                                                        )
-                                                        .filter(Boolean)
-                                                        .join(', ')}
-                                                </span>
-                                            )}
-                                        </p>
-                                    </div>
-                                </div>
-                                <span
-                                    className={cn(
-                                        'shrink-0 text-sm font-bold',
-                                        t.type === 'income'
-                                            ? 'text-[#1F5428]'
-                                            : 'text-[#3D2817]',
-                                    )}
-                                >
-                                    {t.type === 'income' ? '+' : '-'}{' '}
-                                    {formatCurrency(chargedAmount(t))}
-                                </span>
-                            </button>
-                        </li>
-                    );
-                })}
-            </ul>
+                                            {t.type === 'income' ? '+' : '-'}{' '}
+                                            {formatCurrency(chargedAmount(t))}
+                                        </span>
+                                    </button>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </section>
+            ))}
         </div>
     );
 }
