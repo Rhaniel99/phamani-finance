@@ -29,6 +29,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useTags } from '@/hooks/use-tags';
+import { dayLabel, groupByDay as byPurchaseDay } from '@/lib/days';
 import { formatCurrency, formatMonth, today } from '@/lib/format';
 import {
     canMarkPaid,
@@ -107,27 +108,6 @@ function cleanName(name: string): string {
 }
 
 /** Cabeçalho do dia: Hoje, Ontem, Amanhã ou "qui, 04 dez" (+ ano se não for o atual). */
-function dayLabel(date: string): string {
-    const todayStr = today();
-    const [y, m, d] = date.split('-').map(Number);
-    const value = new Date(y, m - 1, d);
-    const base = new Date(`${todayStr}T00:00:00`);
-    const diff = Math.round((value.getTime() - base.getTime()) / 86_400_000);
-
-    if (diff === 0) return 'Hoje';
-    if (diff === -1) return 'Ontem';
-    if (diff === 1) return 'Amanhã';
-
-    const label = value.toLocaleDateString('pt-BR', {
-        weekday: 'short',
-        day: '2-digit',
-        month: 'short',
-        ...(y !== base.getFullYear() ? { year: 'numeric' } : {}),
-    });
-
-    return label.charAt(0).toUpperCase() + label.slice(1).replace(/\./g, '');
-}
-
 type ListEntry =
     | { kind: 'row'; transaction: Transaction }
     | { kind: 'transfer'; transfer: Transfer }
@@ -1020,16 +1000,38 @@ function InvoiceBlock({
                 />
             </button>
             {open && (
-                <ul className="divide-y divide-[#F0E8D8] border-t border-[#E8DCC4] bg-[#FDFBF7]">
-                    {items.map((t) => (
-                        <TransactionRow
-                            key={t.id}
-                            transaction={t}
-                            scheduled={scheduled}
-                            onClick={() => onSelect(t)}
-                        />
+                // Compras separadas pelo dia da compra (a fatura fica no dia do vencimento).
+                <div className="border-t border-[#E8DCC4] bg-[#FDFBF7]">
+                    {byPurchaseDay(items, (t) => t.date).map((day) => (
+                        <section key={day.date}>
+                            <div className="flex items-baseline justify-between gap-3 border-b border-[#F0E8D8] bg-[#F7F1E6] px-4 py-1.5 text-xs md:px-6">
+                                <h4 className="font-semibold text-[#6B4E3D]">
+                                    {dayLabel(day.date)}
+                                </h4>
+                                <span className="font-medium text-[#8B7355] tabular-nums">
+                                    {day.items.length > 1 &&
+                                        `${day.items.length} compras · `}
+                                    {formatCurrency(
+                                        day.items.reduce(
+                                            (sum, t) => sum + displayAmount(t),
+                                            0,
+                                        ),
+                                    )}
+                                </span>
+                            </div>
+                            <ul className="divide-y divide-[#F0E8D8]">
+                                {day.items.map((t) => (
+                                    <TransactionRow
+                                        key={t.id}
+                                        transaction={t}
+                                        scheduled={scheduled}
+                                        onClick={() => onSelect(t)}
+                                    />
+                                ))}
+                            </ul>
+                        </section>
                     ))}
-                </ul>
+                </div>
             )}
         </li>
     );
